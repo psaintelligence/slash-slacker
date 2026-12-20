@@ -21,7 +21,7 @@ help:
 	@echo "  make test-verbose - Run offline pytest suite (verbose)"
 	@echo "  make build       - Build sdist and wheel"
 	@echo "  make docs-sync   - Sync documentation dependencies"
-	@echo "  make docs-build  - Build MkDocs site (--strict)"
+	@echo "  make docs-build  - Build Zensical site (--clean --strict)"
 	@echo "  make docs-serve  - Serve documentation locally"
 	@echo "  make clean       - Remove build & cache artifacts"
 
@@ -59,10 +59,10 @@ docs-sync:
 	cd docs && $(DOCS_UV) sync
 
 docs-build:
-	cd docs && $(DOCS_UV) run mkdocs build --strict
+	cd docs && $(DOCS_UV) run zensical build --clean --strict
 
 docs-serve:
-	cd docs && $(DOCS_UV) run mkdocs serve
+	cd docs && $(DOCS_UV) run zensical serve
 
 clean:
 	rm -rf dist build *.egg-info src/*.egg-info .pytest_cache .ruff_cache htmlcov .coverage

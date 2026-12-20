@@ -163,6 +163,25 @@ class TestParseFuncParams:
         with pytest.raises(InvalidDefaultValueException):
             _parse_func_params(t)
 
+    def test_bool_default_value_rejected(self):
+        def t_true(flag=True):
+            pass
+
+        def t_false(flag=False):
+            pass
+
+        with pytest.raises(InvalidDefaultValueException):
+            _parse_func_params(t_true)
+        with pytest.raises(InvalidDefaultValueException):
+            _parse_func_params(t_false)
+
+    def test_bool_annotation_rejected(self):
+        def t(flag: bool):
+            pass
+
+        with pytest.raises(InvalidAnnotationException):
+            _parse_func_params(t)
+
     def test_bad_annotation_value(self):
         def t(items: list[str]):
             pass

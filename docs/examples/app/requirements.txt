@@ -1,3 +1,4 @@
-slash-slack==0.1.4
-requests==2.28.2
-uvicorn==0.20.0
+# Install the PSA Intelligence fork of slash-slack (>=0.3.0)
+slash-slack @ https://github.com/psaintelligence/slash-slack/archive/refs/heads/main.tar.gz
+requests>=2.32.0
+uvicorn>=0.30.0

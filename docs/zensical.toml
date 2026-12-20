@@ -1,0 +1,91 @@
+[project]
+site_name = "PSA Intelligence slash-slack"
+site_url = "https://psaintelligence.github.io/slash-slack/"
+site_author = "PSA Intelligence Pte Ltd"
+site_description = "Python/FastAPI framework for building Slack slash-command bots"
+repo_url = "https://github.com/psaintelligence/slash-slack"
+repo_name = "psaintelligence/slash-slack"
+copyright = "Copyright &copy; 2026 PSA Intelligence Pte Ltd"
+docs_dir = "docs"
+extra_css = ["assets/css/extra.css"]
+
+nav = [
+    { "slash-slack" = [
+        { "Home" = "index.md" },
+        { "Tutorial" = "tutorial.md" },
+        { "Deployment & Testing" = "deployment.md" },
+        { "License" = "license.md" },
+    ] },
+    { "GitHub" = "https://github.com/psaintelligence" },
+    { "PSA Intelligence" = "https://www.psaintelligence.com" },
+]
+
+[project.theme]
+variant = "classic"
+language = "en"
+features = [
+    "navigation.expand",
+    "navigation.top",
+    "navigation.tabs",
+    "navigation.tabs.sticky",
+    "search.highlight",
+]
+
+[project.theme.font]
+text = "Roboto"
+code = "Roboto Mono"
+
+[[project.theme.palette]]
+scheme = "default"
+primary = "deep purple"
+accent = "purple"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/psaintelligence/slash-slack"
+
+[project.markdown_extensions.abbr]
+[project.markdown_extensions.admonition]
+[project.markdown_extensions.attr_list]
+[project.markdown_extensions.def_list]
+[project.markdown_extensions.footnotes]
+[project.markdown_extensions.md_in_html]
+[project.markdown_extensions.meta]
+
+[project.markdown_extensions.toc]
+permalink = true
+
+[project.markdown_extensions."pymdownx.inlinehilite"]
+[project.markdown_extensions."pymdownx.snippets"]
+[project.markdown_extensions."pymdownx.caret"]
+[project.markdown_extensions."pymdownx.details"]
+[project.markdown_extensions."pymdownx.keys"]
+[project.markdown_extensions."pymdownx.mark"]
+[project.markdown_extensions."pymdownx.smartsymbols"]
+[project.markdown_extensions."pymdownx.tilde"]
+
+[project.markdown_extensions."pymdownx.arithmatex"]
+generic = true
+
+[project.markdown_extensions."pymdownx.betterem"]
+smart_enable = "all"
+
+[project.markdown_extensions."pymdownx.highlight"]
+anchor_linenums = true
+line_spans = "__span"
+pygments_lang_class = true
+
+[project.markdown_extensions."pymdownx.emoji"]
+emoji_index = "zensical.extensions.emoji.twemoji"
+emoji_generator = "zensical.extensions.emoji.to_svg"
+
+[project.markdown_extensions."pymdownx.superfences"]
+custom_fences = [
+    { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+
+[project.markdown_extensions."pymdownx.tabbed"]
+alternate_style = true
+
+[project.markdown_extensions."pymdownx.tasklist"]
+custom_checkbox = true

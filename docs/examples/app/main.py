@@ -1,6 +1,7 @@
 import os
-from typing import List
+from urllib.parse import quote
 
+import requests
 from slash_slack import Enum, Flag, Float, SlashSlack, String, UnknownLengthList
 
 slash = SlashSlack(
@@ -36,7 +37,7 @@ def agg(
     fn: str = Enum(
         values={"avg", "sum", "count"}, help="The aggregate function to be used."
     ),
-    nums: List[float] = UnknownLengthList(
+    nums: list[float] = UnknownLengthList(
         arg_type=Float(), help="The numbers to be aggregated."
     ),
     r: bool = Flag(help="Round the response to the nearest whole number."),
@@ -53,13 +54,8 @@ def agg(
     return v
 
 
-from urllib.parse import quote
-
-import requests
-
-
 def get_location(location: str):
-    raw_location_data = requests.get(f"https://geocode.xyz/{quote(location)}?json=1")
+    raw_location_data = requests.get(f"https://geocode.xyz/{quote(location)}?json=1", timeout=10)
     if not raw_location_data.ok:
         return (
             None,
@@ -101,6 +97,7 @@ def get_forecast(latitude: float, longitude: float):
                 "precipitation_probability_mean",
             ],
         },
+        timeout=10,
     )
     if not raw_weather_data.ok:
         return None, "There was an issue with `open-meteo.com`. Please try again."

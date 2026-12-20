@@ -1,10 +1,13 @@
+import asyncio
 import inspect
 import logging
 import re
-from collections.abc import Callable, Coroutine
-from typing import Any
+from collections.abc import AsyncIterator, Callable, Coroutine
+from contextlib import asynccontextmanager
+from typing import Any, get_type_hints
 from urllib.parse import parse_qsl
 
+import aiohttp
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
@@ -27,10 +30,41 @@ from .exceptions import (
     ParamAfterUnknownLengthListException,
 )
 from .signature_verifier import SignatureVerifier
-from .slash_slack_command import SlashSlackCommand
+from .slash_slack_command import DEFAULT_CALLBACK_TIMEOUT, SlashSlackCommand, is_valid_response_url
 from .slash_slack_request import SlashSlackRequest
 
+DEFAULT_MAX_BODY_SIZE = 1024 * 1024  # 1 MiB
+_SSL_CHECK_ALLOWED_KEYS = frozenset({"ssl_check", "token"})
+
 logger = logging.getLogger("slash_slack")
+
+
+async def _read_bounded_body(request: Request, max_body_size: int) -> bytes:
+    """Read request body up to ``max_body_size`` bytes, raising HTTP 413 if exceeded."""
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        try:
+            if int(content_length) > max_body_size:
+                raise HTTPException(status_code=413, detail="Request body too large.")
+        except ValueError:
+            pass
+
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > max_body_size:
+            raise HTTPException(status_code=413, detail="Request body too large.")
+    return bytes(body)
+
+
+def _is_pure_ssl_check_body(request_body: bytes) -> bool:
+    """Return True iff the body is a UTF-8 form payload containing only ``ssl_check=1`` (and optional ``token``)."""
+    try:
+        decoded = request_body.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    form_data = dict(parse_qsl(decoded, keep_blank_values=True))
+    return form_data.get("ssl_check") == "1" and set(form_data.keys()).issubset(_SSL_CHECK_ALLOWED_KEYS)
 
 
 class SlashSlack:
@@ -45,9 +79,12 @@ class SlashSlack:
     app: FastAPI
     commands: dict[str, SlashSlackCommand]
     dev: bool
+    max_body_size: int
     signature_verifier: SignatureVerifier | None = None
     before_request_functions: list[Callable[..., Any]]
     acknowledge_response: dict[str, Any] | None = None
+    _callback_timeout: aiohttp.ClientTimeout
+    _http_session: aiohttp.ClientSession | None = None
 
     def __init__(
         self,
@@ -57,17 +94,39 @@ class SlashSlack:
         description: str = "",
         contact: str | None = None,
         acknowledge_response: None | str | dict[str, Any] = None,
+        max_body_size: int = DEFAULT_MAX_BODY_SIZE,
+        callback_timeout: aiohttp.ClientTimeout = DEFAULT_CALLBACK_TIMEOUT,
     ):
         """
         Create a Slash Slack app.
-        To disable signature verification set dev=True
+        To disable signature verification set dev=True.
 
-        To respond to the initial request with a non-blank response pass in a value for `acknowledge_response`
+        To respond to the initial request with a non-blank response pass in a value for `acknowledge_response`.
         The value will be passed into `blocks._make_block_message` and should be formatted as such.
+
+        Notes on ``ssl_check=1``:
+            Slack periodically sends ``ssl_check=1`` probes (sometimes without signature headers)
+            to verify TLS connectivity. When ``dev=False``, an unsigned request whose body contains
+            strictly ``ssl_check=1`` (and optionally ``token``) receives an immediate empty ``200 OK``
+            without running commands or ``before_request_functions``. Requests carrying signature
+            headers are always verified, and any payload with extra fields must pass signature
+            verification.
         """
+        if max_body_size <= 0:
+            raise ValueError("max_body_size must be a positive integer.")
+
         self.url_path = url_path
         self.description = description
-        self.app = FastAPI(title="SlashSlack", openapi_url=None, redoc_url=None, docs_url=None)
+        self.max_body_size = max_body_size
+        self._callback_timeout = callback_timeout
+        self._http_session = None
+        self.app = FastAPI(
+            title="SlashSlack",
+            openapi_url=None,
+            redoc_url=None,
+            docs_url=None,
+            lifespan=self._lifespan,
+        )
         self.commands = {}
         self.dev = dev
         self.contact = contact
@@ -84,24 +143,35 @@ class SlashSlack:
                     "No signing secret provided. Either disable signature verification "
                     "by running in dev mode, or provide the signing secret."
                 )
+            if not signing_secret or not signing_secret.strip():
+                raise ValueError("signing_secret must be a non-empty, non-whitespace string.")
             self.signature_verifier = SignatureVerifier(signing_secret)
 
         @self.app.post(self.url_path)
         async def slash_slack(request: Request, background_tasks: BackgroundTasks):
-            request_body = await request.body()
+            request_body = await _read_bounded_body(request, self.max_body_size)
             if not self.dev:
                 if self.signature_verifier is None:
                     raise HTTPException(status_code=500, detail="Internal Service Error")
-                if not self.signature_verifier.is_valid_request(
-                    request_body,
-                    dict(request.headers.items()),
-                ):
+                headers_dict = dict(request.headers.items())
+                normalized_header_keys = {k.lower() for k in headers_dict}
+                has_signature_headers = (
+                    "x-slack-signature" in normalized_header_keys
+                    or "x-slack-request-timestamp" in normalized_header_keys
+                )
+                if not has_signature_headers and _is_pure_ssl_check_body(request_body):
+                    return Response(status_code=200)
+                if not self.signature_verifier.is_valid_request(request_body, headers_dict):
                     raise HTTPException(
                         status_code=403,
                         detail="Unable to verify request signature.",
                     )
             try:
-                request_form_data = dict(parse_qsl(request_body.decode()))
+                try:
+                    decoded_body = request_body.decode("utf-8")
+                except UnicodeDecodeError as e:
+                    raise HTTPException(status_code=400, detail="Invalid UTF-8 request body.") from e
+                request_form_data = dict(parse_qsl(decoded_body, keep_blank_values=True))
                 if request_form_data.get("ssl_check") == "1":
                     return Response(status_code=200)
                 try:
@@ -109,10 +179,13 @@ class SlashSlack:
                 except ValidationError as e:
                     logger.error(e)
                     raise HTTPException(status_code=422, detail="Validation of request body failed.") from e
+                if not is_valid_response_url(slash_slack_request.response_url, dev=self.dev):
+                    logger.error("Rejected disallowed response_url: %r", slash_slack_request.response_url)
+                    raise HTTPException(status_code=400, detail="Invalid response_url.")
                 for fn in self.before_request_functions:
-                    background_tasks.add_task(fn, slash_slack_request)
+                    background_tasks.add_task(self._run_before_request_function, fn, slash_slack_request)
                 command, args, flags = _parse_command_text(slash_slack_request.text)
-                if command.lower() == "help" or (command == "" and "help" in flags):
+                if command == "" or command.lower() == "help":
                     return self._global_help(slash_slack_request, visible_in_channel="visible" in flags)
 
                 if command not in self.commands:
@@ -147,6 +220,43 @@ class SlashSlack:
             except Exception as e:
                 logger.error(e)
                 return _make_block_message(self._unable_to_respond(), visible_in_channel=False)
+
+    @asynccontextmanager
+    async def _lifespan(self, _app: FastAPI) -> AsyncIterator[None]:
+        self._http_session = aiohttp.ClientSession(timeout=self._callback_timeout)
+        try:
+            yield
+        finally:
+            await self.close()
+
+    def _get_http_session(self) -> aiohttp.ClientSession:
+        if self._http_session is None or self._http_session.closed:
+            self._http_session = aiohttp.ClientSession(timeout=self._callback_timeout)
+        return self._http_session
+
+    async def close(self) -> None:
+        """Close the shared callback HTTP session if open."""
+        if self._http_session is not None and not self._http_session.closed:
+            await self._http_session.close()
+        self._http_session = None
+
+    async def _run_before_request_function(
+        self,
+        fn: Callable[[SlashSlackRequest], Any],
+        slash_slack_request: SlashSlackRequest,
+    ) -> None:
+        try:
+            if inspect.iscoroutinefunction(fn):
+                await fn(slash_slack_request)
+            else:
+                result = await asyncio.to_thread(fn, slash_slack_request)
+                if inspect.isawaitable(result):
+                    await result
+        except Exception:
+            logger.exception(
+                "Unhandled error in before_request function %s",
+                getattr(fn, "__name__", repr(fn)),
+            )
 
     def make_success_acknowledge_response(self, command: str) -> Response:
         kwargs: dict[str, Any] = {"status_code": 200}
@@ -211,6 +321,10 @@ class SlashSlack:
                 is_async=is_async,
                 acknowledge_response=acknowledge_response,
                 visible_in_channel=visible_in_channel,
+                dev=self.dev,
+                http_session_provider=self._get_http_session,
+                error_message_provider=self._unable_to_respond,
+                callback_timeout=self._callback_timeout,
             )
             return func
 
@@ -276,12 +390,16 @@ def _parse_func_params(
 ) -> tuple[list[tuple[str, BaseArgType, int]], list[tuple[str, FlagType, int]], tuple[str, int] | None]:
     has_encountered_unknown_length_list = False
     sig = inspect.signature(func)
+    try:
+        type_hints = get_type_hints(func)
+    except Exception:
+        type_hints = {}
     params: list[tuple[str, BaseArgType, int]] = []
     flags: list[tuple[str, FlagType, int]] = []
     request_arg: tuple[str, int] | None = None
     for index, param in enumerate(sig.parameters.values()):
         name = param.name
-        annotation = None if param.annotation is param.empty else param.annotation
+        annotation = type_hints.get(name, None if param.annotation is param.empty else param.annotation)
         default = None if param.default is param.empty else param.default
 
         if annotation is SlashSlackRequest:
@@ -307,6 +425,10 @@ def _parse_func_params(
                 if isinstance(default, UnknownLengthListType):
                     has_encountered_unknown_length_list = True
                 continue
+            if isinstance(default, bool):
+                raise InvalidDefaultValueException(
+                    f"Function {func.__name__} has an invalid default value of ({type(default)})"
+                )
             if isinstance(default, str):
                 params.append((name, StringType(), index))
                 continue

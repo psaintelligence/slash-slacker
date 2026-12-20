@@ -56,6 +56,6 @@ make lint        # run ruff check and ruff format --check
 make typecheck   # run basedpyright
 make test        # run offline pytest suite
 make build       # build sdist and wheel
-make docs-build  # build this MkDocs site with --strict
+make docs-build  # build this Zensical site with --clean --strict
 make docs-serve  # serve docs locally
 ```

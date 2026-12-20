@@ -39,9 +39,25 @@ class CallbackHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self) -> None:
-        content_length = int(self.headers["Content-Length"])
+        raw_content_length = self.headers.get("Content-Length")
+        if raw_content_length is None:
+            self.send_error(411, "Length Required")
+            return
+        try:
+            content_length = int(raw_content_length)
+        except ValueError:
+            self.send_error(400, "Invalid Content-Length header")
+            return
+        if content_length < 0:
+            self.send_error(400, "Invalid Content-Length header")
+            return
         post_data = self.rfile.read(content_length)
-        _open_slack_block_builder(data=json.loads(post_data.decode()))
+        try:
+            payload = json.loads(post_data.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self.send_error(400, "Invalid JSON payload")
+            return
+        _open_slack_block_builder(data=payload)
         self._set_response()
 
     def log_request(self, code: int | str = "-", size: int | str = "-") -> None:
@@ -88,9 +104,9 @@ async def _send_message(port: int, path: str, data: dict[str, Any]) -> None:
 
 
 def main() -> None:
-    with ThreadPoolExecutor() as th:
-        port, path = _parse_args()
-        server = HTTPServer(("localhost", _CALLBACK_SERVER_PORT), CallbackHandler)
+    port, path = _parse_args()
+    server = HTTPServer(("localhost", _CALLBACK_SERVER_PORT), CallbackHandler)
+    with ThreadPoolExecutor(max_workers=1) as th:
         th.submit(_run_callback_server, server)
 
         t_params = {**_BASE_PARAMS}
@@ -99,8 +115,11 @@ def main() -> None:
                 msg = input("MSG: ")
                 t_params["text"] = msg
                 asyncio.run(_send_message(port, path, t_params))
-        except KeyboardInterrupt:
+        except (KeyboardInterrupt, EOFError):
             pass
+        finally:
+            server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":

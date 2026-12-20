@@ -1,11 +1,18 @@
 import asyncio
+import functools
+import threading
 from typing import Any
 from unittest.mock import patch
 
+import aiohttp
 import pytest
 
 from slash_slack import Flag, Float, Int, SlashSlackRequest, String, UnknownLengthList
-from slash_slack.slash_slack_command import SlashSlackCommand
+from slash_slack.slash_slack_command import (
+    DEFAULT_CALLBACK_TIMEOUT,
+    SlashSlackCommand,
+    is_valid_response_url,
+)
 
 
 def a(s: str) -> None:
@@ -36,7 +43,11 @@ def g(s: str, fl=Flag(), i=Int()) -> None:
     pass
 
 
-def make_request(user_name: str = "John Doe", text: str | None = "a text") -> SlashSlackRequest:
+def make_request(
+    user_name: str = "John Doe",
+    text: str | None = "a text",
+    response_url: str = "https://hooks.slack.com/commands/T123/456/abc",
+) -> SlashSlackRequest:
     return SlashSlackRequest(
         token="test",
         team_id="123",
@@ -49,7 +60,7 @@ def make_request(user_name: str = "John Doe", text: str | None = "a text") -> Sl
         user_name=user_name,
         command="/command",
         text=text,
-        response_url="https://example.invalid/callback",
+        response_url=response_url,
         trigger_id="1239873",
         api_app_id="2134",
     )
@@ -72,14 +83,24 @@ class _FakeResponse:
 
 
 class _FakeSession:
-    def __init__(self, captured: list[tuple[str, dict[str, Any]]]):
+    def __init__(
+        self,
+        captured: list[tuple[str, dict[str, Any]]],
+        timeout: aiohttp.ClientTimeout | None = None,
+    ):
         self._captured = captured
+        self.timeout = timeout
+        self.closed = False
 
     async def __aenter__(self) -> "_FakeSession":
         return self
 
     async def __aexit__(self, *args: object) -> None:
+        self.closed = True
         return None
+
+    async def close(self) -> None:
+        self.closed = True
 
     def post(self, url: str, json: dict[str, Any]) -> _FakeResponse:
         self._captured.append((url, json))
@@ -202,9 +223,12 @@ class TestSlashSlackCommand:
 
     async def test_execute_visibility_precedence(self):
         captured: list[tuple[str, dict[str, Any]]] = []
+        created_sessions: list[_FakeSession] = []
 
-        def session_factory() -> _FakeSession:
-            return _FakeSession(captured)
+        def session_factory(*_args: Any, **kwargs: Any) -> _FakeSession:
+            session = _FakeSession(captured, timeout=kwargs.get("timeout"))
+            created_sessions.append(session)
+            return session
 
         with patch("slash_slack.slash_slack_command.aiohttp.ClientSession", side_effect=session_factory):
             # Default: ephemeral
@@ -217,6 +241,7 @@ class TestSlashSlackCommand:
             )
             await cmd_default.execute([], set(), set(), SLASH_SLACK_REQUEST)
             assert captured[-1][1]["response_type"] == "ephemeral"
+            assert created_sessions[-1].timeout == DEFAULT_CALLBACK_TIMEOUT
 
             # Global --visible flag
             await cmd_default.execute([], set(), {"visible"}, SLASH_SLACK_REQUEST)
@@ -270,16 +295,19 @@ class TestSlashSlackCommand:
             await cmd_tuple.execute([], set(), set(), SLASH_SLACK_REQUEST)
             assert captured[-1][1]["blocks"][0]["text"]["text"] == "('a', 'b')"
 
-    async def test_slack_request_context_sync_and_exception_cleanup(self):
+    async def test_slack_request_context_sync_and_exception_cleanup(self, caplog: pytest.LogCaptureFixture):
         captured: list[tuple[str, dict[str, Any]]] = []
         seen_users: list[str | None] = []
+        seen_threads: list[int] = []
+        loop_thread_id = threading.get_ident()
 
-        def session_factory() -> _FakeSession:
-            return _FakeSession(captured)
+        def session_factory(*_args: Any, **kwargs: Any) -> _FakeSession:
+            return _FakeSession(captured, timeout=kwargs.get("timeout"))
 
         cmd_holder: dict[str, SlashSlackCommand] = {}
 
         def sync_handler() -> str:
+            seen_threads.append(threading.get_ident())
             req = cmd_holder["cmd"].slack_request
             seen_users.append(req.user_name if req else None)
             return "ok"
@@ -297,6 +325,7 @@ class TestSlashSlackCommand:
         with patch("slash_slack.slash_slack_command.aiohttp.ClientSession", side_effect=session_factory):
             await cmd.execute([], set(), set(), make_request(user_name="alice"))
         assert seen_users == ["alice"]
+        assert seen_threads != [loop_thread_id]
         assert cmd.slack_request is None
 
         def failing_handler() -> str:
@@ -311,12 +340,21 @@ class TestSlashSlackCommand:
             flags=[],
             args_type=[],
             request_arg=None,
+            visible_in_channel=True,
+            error_message_provider=lambda: "Unable to respond. Contact admin@example.com",
         )
         cmd_holder["fail"] = fail_cmd
 
-        with pytest.raises(RuntimeError, match="boom"):
-            await fail_cmd.execute([], set(), set(), make_request(user_name="bob"))
+        with (
+            caplog.at_level("ERROR", logger="slash_slack"),
+            patch("slash_slack.slash_slack_command.aiohttp.ClientSession", side_effect=session_factory),
+        ):
+            await fail_cmd.execute([], set(), {"visible"}, make_request(user_name="bob"))
+
         assert fail_cmd.slack_request is None
+        assert "Unhandled error executing command 'ctx_fail'" in caplog.text
+        assert captured[-1][1]["response_type"] == "ephemeral"
+        assert "Unable to respond. Contact admin@example.com" in captured[-1][1]["blocks"][0]["text"]["text"]
 
     async def test_slack_request_context_concurrent_async_isolation(self):
         captured: list[tuple[str, dict[str, Any]]] = []
@@ -324,8 +362,8 @@ class TestSlashSlackCommand:
         second_entered = asyncio.Event()
         observed: dict[str, tuple[str | None, str | None]] = {}
 
-        def session_factory() -> _FakeSession:
-            return _FakeSession(captured)
+        def session_factory(*_args: Any, **kwargs: Any) -> _FakeSession:
+            return _FakeSession(captured, timeout=kwargs.get("timeout"))
 
         cmd_holder: dict[str, SlashSlackCommand] = {}
 
@@ -367,3 +405,140 @@ class TestSlashSlackCommand:
             "bob": ("bob", "bob"),
         }
         assert cmd.slack_request is None
+
+    async def test_execute_skips_empty_payload(self):
+        captured: list[tuple[str, dict[str, Any]]] = []
+
+        def session_factory(*_args: Any, **kwargs: Any) -> _FakeSession:
+            return _FakeSession(captured, timeout=kwargs.get("timeout"))
+
+        with patch("slash_slack.slash_slack_command.aiohttp.ClientSession", side_effect=session_factory):
+            for return_val in (None, "", (None, True), ("", False)):
+
+                def _make_handler(val: Any = return_val) -> Any:
+                    return lambda: val
+
+                cmd = SlashSlackCommand(
+                    command="silent",
+                    func=_make_handler(),
+                    flags=[],
+                    args_type=[],
+                    request_arg=None,
+                )
+                await cmd.execute([], set(), set(), SLASH_SLACK_REQUEST)
+        assert captured == []
+
+    async def test_execute_rejects_disallowed_response_url_when_not_dev(self):
+        captured: list[tuple[str, dict[str, Any]]] = []
+        called = False
+
+        def handler() -> str:
+            nonlocal called
+            called = True
+            return "should not send"
+
+        cmd = SlashSlackCommand(
+            command="ssrf",
+            func=handler,
+            flags=[],
+            args_type=[],
+            request_arg=None,
+            dev=False,
+        )
+        with patch(
+            "slash_slack.slash_slack_command.aiohttp.ClientSession",
+            side_effect=lambda *_a, **_kw: _FakeSession(captured),
+        ):
+            await cmd.execute(
+                [],
+                set(),
+                set(),
+                make_request(response_url="http://169.254.169.254/latest/meta-data/"),
+            )
+        assert called is False
+        assert captured == []
+
+    async def test_execute_wrapped_function_with_functools_wraps(self):
+        captured: list[tuple[str, dict[str, Any]]] = []
+
+        def wrap_sync(fn: Any) -> Any:
+            @functools.wraps(fn)
+            def wrapper(*args: Any, **kwargs: Any) -> Any:
+                return fn(*args, **kwargs)
+
+            return wrapper
+
+        @wrap_sync
+        def decorated(name: str, count: int, loud: bool = Flag()) -> str:
+            text = f"{name}:{count}"
+            return text.upper() if loud else text
+
+        cmd = SlashSlackCommand(
+            command="dec",
+            func=decorated,
+            flags=[("loud", Flag(), 2)],
+            args_type=[("name", String(), 0), ("count", Int(), 1)],
+            request_arg=None,
+        )
+        assert cmd._hydrate_func_args(["alice", 3], {"loud"}, SLASH_SLACK_REQUEST) == ["alice", 3, True]
+        with patch(
+            "slash_slack.slash_slack_command.aiohttp.ClientSession",
+            side_effect=lambda *_a, **_kw: _FakeSession(captured),
+        ):
+            await cmd.execute(["alice", 3], {"loud"}, set(), SLASH_SLACK_REQUEST)
+        assert captured[-1][1]["blocks"][0]["text"]["text"] == "ALICE:3"
+
+    async def test_execute_reuses_shared_http_session_provider(self):
+        captured: list[tuple[str, dict[str, Any]]] = []
+        shared_session = _FakeSession(captured, timeout=DEFAULT_CALLBACK_TIMEOUT)
+
+        cmd = SlashSlackCommand(
+            command="shared",
+            func=lambda: "hi",
+            flags=[],
+            args_type=[],
+            request_arg=None,
+            http_session_provider=lambda: shared_session,  # type: ignore[arg-type, return-value]
+        )
+        await cmd.execute([], set(), set(), SLASH_SLACK_REQUEST)
+        await cmd.execute([], set(), set(), SLASH_SLACK_REQUEST)
+        assert len(captured) == 2
+        assert shared_session.closed is False
+
+
+class TestResponseUrlValidation:
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://hooks.slack.com/commands/T123/456/abc",
+            "https://hooks.slack.com:443/actions/T123/456/abc",
+            "https://HOOKS.SLACK.COM/commands/T123/456/abc",
+        ],
+    )
+    def test_valid_slack_urls_in_prod(self, url: str):
+        assert is_valid_response_url(url, dev=False) is True
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "",
+            "http://hooks.slack.com/commands/T123/456/abc",
+            "https://hooks.slack.com/",
+            "https://hooks.slack.com",
+            "https://hooks.slack.com.evil.com/commands/T123",
+            "https://user:pass@hooks.slack.com/commands/T123",
+            "https://hooks.slack.com:8443/commands/T123",
+            "https://hooks.slack.com:notaport/commands/T123",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://localhost:9863",
+            "https://example.invalid/callback",
+        ],
+    )
+    def test_disallowed_urls_in_prod(self, url: str):
+        assert is_valid_response_url(url, dev=False) is False
+
+    def test_dev_allows_localhost_and_http(self):
+        assert is_valid_response_url("http://localhost:9863", dev=True) is True
+        assert is_valid_response_url("https://example.invalid/callback", dev=True) is True
+        assert is_valid_response_url("file:///etc/passwd", dev=True) is False
+        assert is_valid_response_url("http://user:pass@localhost:9863", dev=True) is False

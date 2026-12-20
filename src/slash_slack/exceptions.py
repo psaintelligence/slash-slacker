@@ -24,7 +24,7 @@ class MultipleSlashSlackRequestParametersException(SlashSlackException):
 
 class ParamAfterUnknownLengthListException(SlashSlackException):
     """
-    Exception raised when a command function has a parameter after a SlashSlackRequest parameter.
+    Exception raised when a command function has a parameter after an UnknownLengthList parameter.
     """
 
 

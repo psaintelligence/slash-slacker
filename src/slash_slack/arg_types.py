@@ -1,3 +1,4 @@
+import math
 from abc import ABC, abstractmethod
 from typing import Any
 
@@ -38,6 +39,8 @@ class FloatType(BaseArgType):
             parsed_value = float(value)
         except (ValueError, TypeError):
             return None
+        if not math.isfinite(parsed_value):
+            return None
         if (self.maximum is not None and parsed_value > self.maximum) or (
             self.minimum is not None and parsed_value < self.minimum
         ):
@@ -47,11 +50,11 @@ class FloatType(BaseArgType):
     def help_repr(self) -> str:
         qualifiers = ""
         if self.minimum is not None and self.maximum is not None:
-            qualifiers = f" ({self.maximum} > val > {self.minimum})"
+            qualifiers = f" ({self.maximum} >= val >= {self.minimum})"
         elif self.minimum is not None:
-            qualifiers = f" (val > {self.minimum})"
+            qualifiers = f" (val >= {self.minimum})"
         elif self.maximum is not None:
-            qualifiers = f" ({self.maximum} > val)"
+            qualifiers = f" ({self.maximum} >= val)"
         return f"float{qualifiers}"
 
     def global_help_repr(self, name: str) -> str:
@@ -87,11 +90,11 @@ class IntType(BaseArgType):
     def help_repr(self) -> str:
         qualifiers = ""
         if self.minimum is not None and self.maximum is not None:
-            qualifiers = f" ({self.maximum} > val > {self.minimum})"
+            qualifiers = f" ({self.maximum} >= val >= {self.minimum})"
         elif self.minimum is not None:
-            qualifiers = f" (val > {self.minimum})"
+            qualifiers = f" (val >= {self.minimum})"
         elif self.maximum is not None:
-            qualifiers = f" ({self.maximum} > val)"
+            qualifiers = f" ({self.maximum} >= val)"
         return f"int{qualifiers}"
 
     def global_help_repr(self, name: str) -> str:
@@ -129,11 +132,11 @@ class StringType(BaseArgType):
     def help_repr(self) -> str:
         qualifiers = ""
         if self.minimum_length is not None and self.maximum_length is not None:
-            qualifiers = f" ({self.maximum_length} > length > {self.minimum_length})"
+            qualifiers = f" ({self.maximum_length} >= length >= {self.minimum_length})"
         elif self.minimum_length is not None:
-            qualifiers = f" (length > {self.minimum_length})"
+            qualifiers = f" (length >= {self.minimum_length})"
         elif self.maximum_length is not None:
-            qualifiers = f" ({self.maximum_length} > length)"
+            qualifiers = f" ({self.maximum_length} >= length)"
         return f"string{qualifiers}"
 
     def global_help_repr(self, name: str) -> str:
@@ -159,10 +162,10 @@ class EnumType(BaseArgType):
         return value
 
     def help_repr(self) -> str:
-        return f"enum ({'|'.join(self.values)})"
+        return f"enum ({'|'.join(sorted(self.values))})"
 
     def global_help_repr(self, name: str) -> str:
-        return f"{name}:{'|'.join(self.values)}"
+        return f"{name}:{'|'.join(sorted(self.values))}"
 
 
 class UnknownLengthListType(BaseArgType):

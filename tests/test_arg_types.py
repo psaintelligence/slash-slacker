@@ -41,11 +41,18 @@ class TestFloatType:
         v = FloatType()
         assert v.parse(["1", "0", "0"]) is None
 
+    def test_non_finite_values_rejected(self):
+        unbounded = FloatType()
+        bounded = FloatType(minimum=0.0, maximum=10.0)
+        for bad in ("nan", "NaN", "-nan", "inf", "+inf", "-inf", "Infinity", float("nan"), float("inf"), float("-inf")):
+            assert unbounded.parse(bad) is None
+            assert bounded.parse(bad) is None
+
     def test_help_repr(self):
         assert FloatType().help_repr() == "float"
-        assert FloatType(minimum=1.0).help_repr() == "float (val > 1.0)"
-        assert FloatType(maximum=5.0).help_repr() == "float (5.0 > val)"
-        assert FloatType(minimum=1.0, maximum=5.0).help_repr() == "float (5.0 > val > 1.0)"
+        assert FloatType(minimum=1.0).help_repr() == "float (val >= 1.0)"
+        assert FloatType(maximum=5.0).help_repr() == "float (5.0 >= val)"
+        assert FloatType(minimum=1.0, maximum=5.0).help_repr() == "float (5.0 >= val >= 1.0)"
 
 
 class TestIntType:
@@ -84,9 +91,9 @@ class TestIntType:
 
     def test_help_repr(self):
         assert IntType().help_repr() == "int"
-        assert IntType(minimum=1).help_repr() == "int (val > 1)"
-        assert IntType(maximum=5).help_repr() == "int (5 > val)"
-        assert IntType(minimum=1, maximum=5).help_repr() == "int (5 > val > 1)"
+        assert IntType(minimum=1).help_repr() == "int (val >= 1)"
+        assert IntType(maximum=5).help_repr() == "int (5 >= val)"
+        assert IntType(minimum=1, maximum=5).help_repr() == "int (5 >= val >= 1)"
 
 
 class TestStringType:
@@ -118,9 +125,9 @@ class TestStringType:
 
     def test_help_repr(self):
         assert StringType().help_repr() == "string"
-        assert StringType(minimum_length=2).help_repr() == "string (length > 2)"
-        assert StringType(maximum_length=10).help_repr() == "string (10 > length)"
-        assert StringType(minimum_length=2, maximum_length=10).help_repr() == "string (10 > length > 2)"
+        assert StringType(minimum_length=2).help_repr() == "string (length >= 2)"
+        assert StringType(maximum_length=10).help_repr() == "string (10 >= length)"
+        assert StringType(minimum_length=2, maximum_length=10).help_repr() == "string (10 >= length >= 2)"
 
 
 class TestEnumType:
@@ -135,6 +142,11 @@ class TestEnumType:
     def test_match(self):
         v = EnumType(values={"test"})
         assert v.parse("test") == "test"
+
+    def test_help_repr_is_sorted(self):
+        v = EnumType(values={"zebra", "alpha", "middle"})
+        assert v.help_repr() == "enum (alpha|middle|zebra)"
+        assert v.global_help_repr("choice") == "choice:alpha|middle|zebra"
 
 
 class TestUnknownLengthListType:

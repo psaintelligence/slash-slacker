@@ -12,10 +12,10 @@ When a Slack slash command is executed, Slack sends a `POST` request with the co
 
 ## 1. Echo Command
 
-Create a new project directory containing `main.py`, then install `slash-slack`:
+Create a new project directory containing `main.py`, then install the PSA Intelligence fork of `slash-slack` (`>=0.3.0`):
 
 ```bash
-pip install slash-slack
+pip install "slash-slack @ git+https://github.com/psaintelligence/slash-slack.git@main"
 ```
 
 Every `slash-slack` app needs two lines: instantiating `SlashSlack` and exposing the underlying `FastAPI` app for your ASGI server (e.g., `uvicorn`). For local development, pass `dev=True` to disable Slack request signature verification:
@@ -229,7 +229,7 @@ import requests
 
 
 def get_location(location: str):
-    raw_location_data = requests.get(f"https://geocode.xyz/{quote(location)}?json=1")
+    raw_location_data = requests.get(f"https://geocode.xyz/{quote(location)}?json=1", timeout=10)
     if not raw_location_data.ok:
         return None, None, None, "There was an issue with `geocode.xyz`. Please try again."
     location_data = raw_location_data.json()
@@ -259,6 +259,7 @@ def get_forecast(latitude: float, longitude: float):
                 "precipitation_probability_mean",
             ],
         },
+        timeout=10,
     )
     if not raw_weather_data.ok:
         return None, "There was an issue with `open-meteo.com`. Please try again."

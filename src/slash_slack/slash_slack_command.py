@@ -1,7 +1,10 @@
+import asyncio
+import inspect
 import logging
 from collections.abc import Callable
 from contextvars import ContextVar
 from typing import Any
+from urllib.parse import urlsplit
 
 import aiohttp
 
@@ -16,7 +19,46 @@ from .slash_slack_request import SlashSlackRequest
 
 _NL = "\n"
 
+DEFAULT_CALLBACK_TIMEOUT = aiohttp.ClientTimeout(total=10)
+_DEFAULT_ERROR_MESSAGE = (
+    "I was unable to respond to your request due to an internal error. Please contact the bot administrator."
+)
+
 logger = logging.getLogger("slash_slack")
+
+
+def is_valid_response_url(url: str, *, dev: bool = False) -> bool:
+    """Validate that a Slack callback response_url is safe to POST to.
+
+    When ``dev=False``, only ``https://hooks.slack.com/<path>`` (with no credentials
+    and standard HTTPS port) is permitted to prevent SSRF.
+    When ``dev=True``, any valid ``http://`` or ``https://`` URL with a hostname
+    (such as ``http://localhost:9863`` for ``mock-slack``) is allowed.
+    """
+    if not url or not isinstance(url, str):
+        return False
+    parsed = urlsplit(url)
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    try:
+        port = parsed.port
+    except ValueError:
+        return False
+
+    hostname = parsed.hostname
+    if not hostname:
+        return False
+
+    if dev:
+        return parsed.scheme in ("http", "https")
+
+    return (
+        parsed.scheme == "https"
+        and hostname == "hooks.slack.com"
+        and port in (None, 443)
+        and parsed.path.startswith("/")
+        and len(parsed.path) > 1
+    )
 
 
 class SlashSlackCommand:
@@ -34,7 +76,11 @@ class SlashSlackCommand:
     is_async: bool
     acknowledge_response: dict[str, Any] | None = None
     visible_in_channel: bool = False
+    dev: bool = False
     _slash_slack_request_var: ContextVar[SlashSlackRequest | None]
+    _http_session_provider: Callable[[], aiohttp.ClientSession] | None
+    _error_message_provider: Callable[[], str]
+    _callback_timeout: aiohttp.ClientTimeout
 
     def __init__(
         self,
@@ -48,6 +94,10 @@ class SlashSlackCommand:
         is_async: bool = False,
         acknowledge_response: None | str | dict[str, Any] = None,
         visible_in_channel: bool | None = False,
+        dev: bool = False,
+        http_session_provider: Callable[[], aiohttp.ClientSession] | None = None,
+        error_message_provider: Callable[[], str] | None = None,
+        callback_timeout: aiohttp.ClientTimeout = DEFAULT_CALLBACK_TIMEOUT,
     ):
         self.command = command
         self.func = func
@@ -60,6 +110,10 @@ class SlashSlackCommand:
         if acknowledge_response is not None:
             self.acknowledge_response = _make_block_message(acknowledge_response, visible_in_channel=False)
         self.visible_in_channel = bool(visible_in_channel)
+        self.dev = dev
+        self._http_session_provider = http_session_provider
+        self._error_message_provider = error_message_provider or (lambda: _DEFAULT_ERROR_MESSAGE)
+        self._callback_timeout = callback_timeout
         self._slash_slack_request_var = ContextVar(f"slash_slack_request_{command}_{id(self)}", default=None)
 
     @property
@@ -99,7 +153,8 @@ class SlashSlackCommand:
         flags: set[str],
         slash_slack_request: SlashSlackRequest,
     ) -> list[Any]:
-        f_args: list[Any] = [None for _ in range(self.func.__code__.co_argcount)]
+        sig = inspect.signature(self.func)
+        f_args: list[Any] = [None for _ in range(len(sig.parameters))]
         if self.request_arg is not None:
             _, i = self.request_arg
             f_args[i] = slash_slack_request
@@ -109,6 +164,63 @@ class SlashSlackCommand:
         for name, _, i in self.flags:
             f_args[i] = name in flags
         return f_args
+
+    def _bind_func_args(
+        self,
+        args: list[Any],
+        flags: set[str],
+        slash_slack_request: SlashSlackRequest,
+    ) -> inspect.BoundArguments:
+        sig = inspect.signature(self.func)
+        values: dict[str, Any] = {}
+        if self.request_arg is not None:
+            req_name, _ = self.request_arg
+            values[req_name] = slash_slack_request
+        for i, value in enumerate(args):
+            values[self.args_type[i][0]] = value
+        for name, _, _ in self.flags:
+            values[name] = name in flags
+
+        pos_args: list[Any] = []
+        kw_args: dict[str, Any] = {}
+        for param in sig.parameters.values():
+            if param.kind in (
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            ):
+                pos_args.append(values[param.name])
+            elif param.kind == inspect.Parameter.KEYWORD_ONLY:
+                kw_args[param.name] = values[param.name]
+        return sig.bind(*pos_args, **kw_args)
+
+    async def _post_callback(self, response_url: str, payload: dict[str, Any]) -> None:
+        if not is_valid_response_url(response_url, dev=self.dev):
+            logger.error("Refusing to POST callback to disallowed response_url: %r", response_url)
+            return
+
+        try:
+            if self._http_session_provider is not None:
+                session = self._http_session_provider()
+                async with session.post(response_url, json=payload) as resp:
+                    if resp.status != 200:
+                        logger.error(
+                            "Received an error when sending request to callback (%s): %s",
+                            resp.status,
+                            await resp.text(),
+                        )
+            else:
+                async with (
+                    aiohttp.ClientSession(timeout=self._callback_timeout) as session,
+                    session.post(response_url, json=payload) as resp,
+                ):
+                    if resp.status != 200:
+                        logger.error(
+                            "Received an error when sending request to callback (%s): %s",
+                            resp.status,
+                            await resp.text(),
+                        )
+        except Exception:
+            logger.exception("Failed to send callback response for command '%s'", self.command)
 
     async def execute(
         self,
@@ -120,29 +232,46 @@ class SlashSlackCommand:
         """
         Executes this command given already parsed args, flags, and global_flags.
         """
+        if not is_valid_response_url(slash_slack_request.response_url, dev=self.dev):
+            logger.error(
+                "Refusing to execute command '%s' with disallowed response_url: %r",
+                self.command,
+                slash_slack_request.response_url,
+            )
+            return
+
+        had_error = False
         token = self._slash_slack_request_var.set(slash_slack_request)
         try:
-            f_args = self._hydrate_func_args(args, flags, slash_slack_request)
-            response = await self.func(*f_args) if self.is_async else self.func(*f_args)
+            bound = self._bind_func_args(args, flags, slash_slack_request)
+            if self.is_async:
+                response = await self.func(*bound.args, **bound.kwargs)
+            else:
+                response = await asyncio.to_thread(self.func, *bound.args, **bound.kwargs)
+                if inspect.isawaitable(response):
+                    response = await response
+        except Exception:
+            logger.exception("Unhandled error executing command '%s'", self.command)
+            response = self._error_message_provider()
+            had_error = True
         finally:
             self._slash_slack_request_var.reset(token)
 
-        # Visibility precedence: global --visible -> command visible_in_channel -> response (payload, bool) override.
-        visible_in_channel = "visible" in global_flags
-        if self.visible_in_channel:
-            visible_in_channel = True
-        if isinstance(response, tuple) and len(response) == 2 and isinstance(response[1], bool):
-            response, visible_in_channel = response
+        if had_error:
+            visible_in_channel = False
+        else:
+            # Visibility precedence: --visible -> command visible_in_channel -> response (payload, bool) override.
+            visible_in_channel = "visible" in global_flags
+            if self.visible_in_channel:
+                visible_in_channel = True
+            if isinstance(response, tuple) and len(response) == 2 and isinstance(response[1], bool):
+                response, visible_in_channel = response
 
-        async with (
-            aiohttp.ClientSession() as session,
-            session.post(
-                slash_slack_request.response_url,
-                json=_make_block_message(response, visible_in_channel=visible_in_channel),
-            ) as resp,
-        ):
-            if resp.status != 200:
-                logger.error(f"Received an error when sending request to callback ({resp.status}): {await resp.text()}")
+        payload = _make_block_message(response, visible_in_channel=visible_in_channel)
+        if not payload:
+            return
+
+        await self._post_callback(slash_slack_request.response_url, payload)
 
     def _help(self, slash_slack_request: SlashSlackRequest, visible_in_channel: bool = False) -> dict[str, Any]:
         """

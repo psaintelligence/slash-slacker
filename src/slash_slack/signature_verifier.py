@@ -18,6 +18,8 @@ class SignatureVerifier:
         whether requests from us are authentic.
         https://api.slack.com/authentication/verifying-requests-from-slack
         """
+        if not signing_secret or not signing_secret.strip():
+            raise ValueError("signing_secret must be a non-empty, non-whitespace string.")
         self.signing_secret = signing_secret
         self.clock = clock or Clock()
 
@@ -45,7 +47,14 @@ class SignatureVerifier:
         signature: str,
     ) -> bool:
         """Verifies if the given signature is valid"""
-        if abs(self.clock.now() - int(timestamp)) > 60 * 5:
+        if not isinstance(timestamp, str) or not isinstance(signature, str):
+            return False
+        try:
+            parsed_timestamp = int(timestamp)
+        except (ValueError, TypeError):
+            return False
+
+        if abs(self.clock.now() - parsed_timestamp) > 60 * 5:
             return False
 
         calculated_signature = self.generate_signature(timestamp=timestamp, body=body)
@@ -56,7 +65,10 @@ class SignatureVerifier:
     def generate_signature(self, *, timestamp: str, body: str | bytes) -> str | None:
         """Generates a signature"""
         if isinstance(body, bytes):
-            body = body.decode("utf-8")
+            try:
+                body = body.decode("utf-8")
+            except UnicodeDecodeError:
+                return None
 
         format_req = str.encode(f"v0:{timestamp}:{body}")
         encoded_secret = str.encode(self.signing_secret)

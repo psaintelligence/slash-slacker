@@ -12,9 +12,18 @@ on:
 permissions: {}
 
 jobs:
-  docs:
-    uses: psaintelligence/github-workflows-public/.github/workflows/docs-mkdocs.yml@73871dc8a6352a890efbdbb2464b535affc55810 # v1.0.0
+  build:
+    if: github.event_name == 'pull_request'
+    uses: psaintelligence/github-workflows-public/.github/workflows/docs-zensical-build.yml@b1e23c289c5910602283fec97d983607f673dd21 # v1.1.0
     permissions:
-      contents: write
+      contents: read
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    uses: psaintelligence/github-workflows-public/.github/workflows/docs-zensical.yml@b1e23c289c5910602283fec97d983607f673dd21 # v1.1.0
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     with:
-      deploy: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+      deploy: true

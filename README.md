@@ -84,7 +84,7 @@ Access the incoming `SlashSlackRequest` either by:
 
 ### Response formatting
 
-Strings are automatically wrapped in Slack Block Kit `mrkdown` sections.
+Strings are automatically wrapped in Slack Block Kit `mrkdwn` sections.
 
 ## Deployment
 
@@ -155,7 +155,7 @@ make lint        # Run ruff check and ruff format --check
 make typecheck   # Run basedpyright
 make test        # Run offline pytest suite
 make build       # Build sdist and wheel
-make docs-build  # Build MkDocs site (--strict)
+make docs-build  # Build Zensical site (--clean --strict)
 ```
 
 ## License
