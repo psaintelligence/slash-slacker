@@ -24,6 +24,8 @@ nav = [
 [project.theme]
 variant = "classic"
 language = "en"
+logo = "assets/img/slash-slacker-logo.svg"
+favicon = "assets/img/slash-slacker-favicon.svg"
 features = [
     "navigation.expand",
     "navigation.top",

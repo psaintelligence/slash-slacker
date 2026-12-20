@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Slash Slacker logo">
+  <path d="M 28 18 H 100 A 18 18 0 0 1 118 36 V 80 A 18 18 0 0 1 100 98 H 50 L 24 114 L 29 98 H 28 A 18 18 0 0 1 10 80 V 36 A 18 18 0 0 1 28 18 Z" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" />
+  <line x1="75" y1="35" x2="53" y2="81" stroke="#ffffff" stroke-width="11" stroke-linecap="round" />
+</svg>
