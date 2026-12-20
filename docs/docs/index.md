@@ -1,4 +1,4 @@
-# slash-slack
+# PSA Intelligence Slash Slacker
 
 A Python/FastAPI framework for building Slack slash-command bots — maintained as a fork of [`henryivesjones/slash-slack`](https://github.com/henryivesjones/slash-slack) by **[PSA Intelligence](https://github.com/psaintelligence)**.
 
@@ -9,9 +9,9 @@ Get input parsing and validation, command routing, async responses, auto-generat
 ```python
 import os
 
-from slash_slack import Enum, Float, SlashSlack
+from slash_slacker import Enum, Float, SlashSlacker
 
-slash = SlashSlack(signing_secret=os.environ["SLACK_SIGNING_SECRET"])
+slash = SlashSlacker(signing_secret=os.environ["SLACK_SIGNING_SECRET"])
 app = slash.get_fast_api()
 
 
@@ -36,19 +36,19 @@ def math_fn(
 - **Webhook signature verification** — validates incoming requests against your Slack signing secret (bypass with `dev=True` locally).
 - **Async command execution** — immediately responds within Slack's 3-second timeout (`201` when no acknowledge payload is set, or `200` with custom `acknowledge_response`) and posts the command result asynchronously to `response_url`.
 - **Arg & flag parsing** — declarative types and validation on command handler parameters, including normalization of client-converted em-dash flags (`—help`, `—visible`).
-- **Auto-generated help** — `/slash-slack`, `/slash-slack help`, and `/slash-slack <command> --help`.
+- **Auto-generated help** — `/slash-slacker`, `/slash-slacker help`, and `/slash-slacker <command> --help`.
 - **3-tier response visibility** — ephemeral by default, overridden by `--visible`, command-level `visible_in_channel=True`, or returning `(message, bool)` from a handler.
-- **Request context access** — inject `SlashSlackRequest` as a handler parameter or read `slash.commands[name].slack_request` (backed by `ContextVar` for concurrent async safety).
+- **Request context access** — inject `SlashSlackerRequest` as a handler parameter or read `slash.commands[name].slack_request` (backed by `ContextVar` for concurrent async safety).
 - **Block Kit formatting** — automatically converts string responses into Slack `mrkdwn` blocks.
 
 ## Complete Example
 
-The example below demonstrates global and per-command `acknowledge_response`, `String` + `Flag`, `Float` + `Enum`, and `UnknownLengthList` (also available at [`docs/examples/example.py`](https://github.com/psaintelligence/slash-slack/blob/main/docs/examples/example.py)):
+The example below demonstrates global and per-command `acknowledge_response`, `String` + `Flag`, `Float` + `Enum`, and `UnknownLengthList` (also available at [`docs/examples/example.py`](https://github.com/psaintelligence/slash-slacker/blob/main/docs/examples/example.py)):
 
 ```python
-from slash_slack import Enum, Flag, Float, SlashSlack, String, UnknownLengthList
+from slash_slacker import Enum, Flag, Float, SlashSlacker, String, UnknownLengthList
 
-slash = SlashSlack(
+slash = SlashSlacker(
     dev=True,
     description="A python framework for slack slash bots.",
     acknowledge_response="Working on your request...",

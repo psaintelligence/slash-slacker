@@ -1,20 +1,20 @@
 import pytest
 
-from slash_slack import Flag, Float, Int, SlashSlackRequest, String, UnknownLengthList
-from slash_slack.arg_types import (
+from slash_slacker import Flag, Float, Int, SlashSlackerRequest, String, UnknownLengthList
+from slash_slacker.arg_types import (
     FlagType,
     FloatType,
     IntType,
     StringType,
     UnknownLengthListType,
 )
-from slash_slack.exceptions import (
+from slash_slacker.exceptions import (
     InvalidAnnotationException,
     InvalidDefaultValueException,
-    MultipleSlashSlackRequestParametersException,
+    MultipleSlashSlackerRequestParametersException,
     ParamAfterUnknownLengthListException,
 )
-from slash_slack.slash_slack import _parse_func_params
+from slash_slacker.slash_slacker import _parse_func_params
 
 
 class TestParseFuncParams:
@@ -127,23 +127,23 @@ class TestParseFuncParams:
         assert flags == []
         assert request_arg is None
 
-    def test_slash_slack_request(self):
-        def t(slash_slack_request: SlashSlackRequest):
+    def test_slash_slacker_request(self):
+        def t(slash_slacker_request: SlashSlackerRequest):
             pass
 
         params, flags, request_arg = _parse_func_params(t)
         assert params == []
         assert flags == []
-        assert request_arg == ("slash_slack_request", 0)
+        assert request_arg == ("slash_slacker_request", 0)
 
-    def test_two_slash_slack_request(self):
+    def test_two_slash_slacker_request(self):
         def t(
-            slash_slack_request: SlashSlackRequest,
-            slash_slack_request2: SlashSlackRequest,
+            slash_slacker_request: SlashSlackerRequest,
+            slash_slacker_request2: SlashSlackerRequest,
         ):
             pass
 
-        with pytest.raises(MultipleSlashSlackRequestParametersException):
+        with pytest.raises(MultipleSlashSlackerRequestParametersException):
             _parse_func_params(t)
 
     def test_bad_unknown_length_list(self):

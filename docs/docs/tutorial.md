@@ -1,38 +1,38 @@
 # Tutorial: Create a Slack Slash Command Bot with Python
 
-This tutorial walks through building a Python Slack slash-command bot locally with `slash-slack`, connecting it to a Slack workspace, and deploying it in a container.
+This tutorial walks through building a Python Slack slash-command bot locally with `slash-slacker`, connecting it to a Slack workspace, and deploying it in a container.
 
-The runnable example application referenced below is included in the repository under [`docs/examples/app/`](https://github.com/psaintelligence/slash-slack/tree/main/docs/examples/app), alongside a minimal single-file example at [`docs/examples/example.py`](https://github.com/psaintelligence/slash-slack/blob/main/docs/examples/example.py).
+The runnable example application referenced below is included in the repository under [`docs/examples/app/`](https://github.com/psaintelligence/slash-slacker/tree/main/docs/examples/app), alongside a minimal single-file example at [`docs/examples/example.py`](https://github.com/psaintelligence/slash-slacker/blob/main/docs/examples/example.py).
 
-## Overview of the `slash-slack` Framework
+## Overview of the `slash-slacker` Framework
 
 When a Slack slash command is executed, Slack sends a `POST` request with the command text, channel, user, and callback `response_url` as form-encoded data.
 
-`slash-slack` listens for, validates, parses, routes, and responds to Slack slash-command requests — and automatically generates help dialogs from your command definitions. It also bundles `mock-slack` for sending mock Slack payloads during local development.
+`slash-slacker` listens for, validates, parses, routes, and responds to Slack slash-command requests — and automatically generates help dialogs from your command definitions. It also bundles `mock-slack` for sending mock Slack payloads during local development.
 
 ## 1. Echo Command
 
-Create a new project directory containing `main.py`, then install the PSA Intelligence fork of `slash-slack` (`>=0.3.0`):
+Create a new project directory containing `main.py`, then install the PSA Intelligence fork of `slash-slacker` (`>=0.3.0`):
 
 ```bash
-pip install "slash-slack @ git+https://github.com/psaintelligence/slash-slack.git@main"
+pip install "slash-slacker @ git+https://github.com/psaintelligence/slash-slacker.git@main"
 ```
 
-Every `slash-slack` app needs two lines: instantiating `SlashSlack` and exposing the underlying `FastAPI` app for your ASGI server (e.g., `uvicorn`). For local development, pass `dev=True` to disable Slack request signature verification:
+Every `slash-slacker` app needs two lines: instantiating `SlashSlacker` and exposing the underlying `FastAPI` app for your ASGI server (e.g., `uvicorn`). For local development, pass `dev=True` to disable Slack request signature verification:
 
 ```python
-from slash_slack import SlashSlack
+from slash_slacker import SlashSlacker
 
-slash = SlashSlack(dev=True)
+slash = SlashSlacker(dev=True)
 app = slash.get_fast_api()
 ```
 
-Now add an `echo` command with `--upper` and `--lower` flags. When a command has only one non-flag `str` parameter, `slash-slack` passes the entire remaining command text to that parameter instead of splitting on whitespace:
+Now add an `echo` command with `--upper` and `--lower` flags. When a command has only one non-flag `str` parameter, `slash-slacker` passes the entire remaining command text to that parameter instead of splitting on whitespace:
 
 ```python
-from slash_slack import Flag, SlashSlack
+from slash_slacker import Flag, SlashSlacker
 
-slash = SlashSlack(dev=True)
+slash = SlashSlacker(dev=True)
 app = slash.get_fast_api()
 
 
@@ -70,9 +70,9 @@ In a second terminal, run `mock-slack`. At the `MSG: ` prompt, enter `echo hello
 Next, implement `agg {function} num1 num2 ...` using `Enum` (validates against a fixed set of values) and `UnknownLengthList` (parses the remaining whitespace-delimited arguments into a typed list):
 
 ```python
-from slash_slack import Enum, Flag, Float, SlashSlack, UnknownLengthList
+from slash_slacker import Enum, Flag, Float, SlashSlacker, UnknownLengthList
 
-slash = SlashSlack(dev=True)
+slash = SlashSlacker(dev=True)
 app = slash.get_fast_api()
 
 
@@ -113,9 +113,9 @@ Request command-specific help with `echo --help` or `agg --help`:
 Add `description`, `summary`, and `help` metadata to enrich the generated dialogs:
 
 ```python
-from slash_slack import Enum, Flag, Float, SlashSlack, String, UnknownLengthList
+from slash_slacker import Enum, Flag, Float, SlashSlacker, String, UnknownLengthList
 
-slash = SlashSlack(dev=True, description="An example Slack slash command server.")
+slash = SlashSlacker(dev=True, description="An example Slack slash command server.")
 app = slash.get_fast_api()
 
 
@@ -331,7 +331,7 @@ Before deploying, remove `dev=True` and supply your Slack signing secret:
 ```python
 import os
 
-slash = SlashSlack(
+slash = SlashSlacker(
     signing_secret=os.environ["SLACK_SIGNING_SECRET"],
     description="An example Slack slash command server.",
 )
@@ -341,10 +341,10 @@ slash = SlashSlack(
 
 There are five high-level steps to deploy and wire up the bot:
 
-1. Build a deployment container (see sample files in [`docs/examples/app/`](https://github.com/psaintelligence/slash-slack/tree/main/docs/examples/app)).
+1. Build a deployment container (see sample files in [`docs/examples/app/`](https://github.com/psaintelligence/slash-slacker/tree/main/docs/examples/app)).
 2. Create a Slack App.
 3. Deploy the container to your hosting provider (the original walkthrough used Heroku).
-4. Register the slash command in the Slack App pointing at `/slash_slack`.
+4. Register the slash command in the Slack App pointing at `/slash_slacker`.
 5. Install the Slack App in your workspace.
 
 ### Build the Container
@@ -352,8 +352,8 @@ There are five high-level steps to deploy and wire up the bot:
 Test the sample container locally:
 
 ```bash
-docker build docs/examples/app -t slash-slack:latest
-docker run --env PORT=9002 slash-slack:latest
+docker build docs/examples/app -t slash-slacker:latest
+docker run --env PORT=9002 slash-slacker:latest
 ```
 
 ### Create the Slack App
@@ -380,8 +380,8 @@ heroku domains -a heroku-app-name
 
 Back in your Slack App settings, open **Slash Commands** → **Create New Command**:
 
-- **Command:** `/slash-slack`
-- **Request URL:** `https://<your-host>/slash_slack`
+- **Command:** `/slash-slacker`
+- **Request URL:** `https://<your-host>/slash_slacker`
 - **Usage Hint:** `help`
 
-Save the command, then open **Install App** → **Install to Workspace** and authorize it. You can now invoke `/slash-slack forecast boston mass` from any channel or DM.
+Save the command, then open **Install App** → **Install to Workspace** and authorize it. You can now invoke `/slash-slacker forecast boston mass` from any channel or DM.

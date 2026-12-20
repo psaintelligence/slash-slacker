@@ -885,7 +885,7 @@ wheels = [
 ]
 
 [[package]]
-name = "slash-slack"
+name = "slash-slacker"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },

@@ -25,18 +25,18 @@ from .exceptions import (
     DuplicateCommandException,
     InvalidAnnotationException,
     InvalidDefaultValueException,
-    MultipleSlashSlackRequestParametersException,
+    MultipleSlashSlackerRequestParametersException,
     NoSigningSecretException,
     ParamAfterUnknownLengthListException,
 )
 from .signature_verifier import SignatureVerifier
-from .slash_slack_command import DEFAULT_CALLBACK_TIMEOUT, SlashSlackCommand, is_valid_response_url
-from .slash_slack_request import SlashSlackRequest
+from .slash_slacker_command import DEFAULT_CALLBACK_TIMEOUT, SlashSlackerCommand, is_valid_response_url
+from .slash_slacker_request import SlashSlackerRequest
 
 DEFAULT_MAX_BODY_SIZE = 1024 * 1024  # 1 MiB
 _SSL_CHECK_ALLOWED_KEYS = frozenset({"ssl_check", "token"})
 
-logger = logging.getLogger("slash_slack")
+logger = logging.getLogger("slash_slacker")
 
 
 async def _read_bounded_body(request: Request, max_body_size: int) -> bytes:
@@ -67,7 +67,7 @@ def _is_pure_ssl_check_body(request_body: bytes) -> bool:
     return form_data.get("ssl_check") == "1" and set(form_data.keys()).issubset(_SSL_CHECK_ALLOWED_KEYS)
 
 
-class SlashSlack:
+class SlashSlacker:
     """
     A framework for building python response servers for Slack slash bot.
     """
@@ -77,7 +77,7 @@ class SlashSlack:
     description: str
     contact: str | None = None
     app: FastAPI
-    commands: dict[str, SlashSlackCommand]
+    commands: dict[str, SlashSlackerCommand]
     dev: bool
     max_body_size: int
     signature_verifier: SignatureVerifier | None = None
@@ -90,7 +90,7 @@ class SlashSlack:
         self,
         dev: bool = False,
         signing_secret: str | None = None,
-        url_path: str = "/slash_slack",
+        url_path: str = "/slash_slacker",
         description: str = "",
         contact: str | None = None,
         acknowledge_response: None | str | dict[str, Any] = None,
@@ -98,7 +98,7 @@ class SlashSlack:
         callback_timeout: aiohttp.ClientTimeout = DEFAULT_CALLBACK_TIMEOUT,
     ):
         """
-        Create a Slash Slack app.
+        Create a Slash Slacker app.
         To disable signature verification set dev=True.
 
         To respond to the initial request with a non-blank response pass in a value for `acknowledge_response`.
@@ -121,7 +121,7 @@ class SlashSlack:
         self._callback_timeout = callback_timeout
         self._http_session = None
         self.app = FastAPI(
-            title="SlashSlack",
+            title="SlashSlacker",
             openapi_url=None,
             redoc_url=None,
             docs_url=None,
@@ -148,7 +148,7 @@ class SlashSlack:
             self.signature_verifier = SignatureVerifier(signing_secret)
 
         @self.app.post(self.url_path)
-        async def slash_slack(request: Request, background_tasks: BackgroundTasks):
+        async def slash_slacker(request: Request, background_tasks: BackgroundTasks):
             request_body = await _read_bounded_body(request, self.max_body_size)
             if not self.dev:
                 if self.signature_verifier is None:
@@ -175,34 +175,34 @@ class SlashSlack:
                 if request_form_data.get("ssl_check") == "1":
                     return Response(status_code=200)
                 try:
-                    slash_slack_request = SlashSlackRequest(**request_form_data)
+                    slash_slacker_request = SlashSlackerRequest(**request_form_data)
                 except ValidationError as e:
                     logger.error(e)
                     raise HTTPException(status_code=422, detail="Validation of request body failed.") from e
-                if not is_valid_response_url(slash_slack_request.response_url, dev=self.dev):
-                    logger.error("Rejected disallowed response_url: %r", slash_slack_request.response_url)
+                if not is_valid_response_url(slash_slacker_request.response_url, dev=self.dev):
+                    logger.error("Rejected disallowed response_url: %r", slash_slacker_request.response_url)
                     raise HTTPException(status_code=400, detail="Invalid response_url.")
                 for fn in self.before_request_functions:
-                    background_tasks.add_task(self._run_before_request_function, fn, slash_slack_request)
-                command, args, flags = _parse_command_text(slash_slack_request.text)
+                    background_tasks.add_task(self._run_before_request_function, fn, slash_slacker_request)
+                command, args, flags = _parse_command_text(slash_slacker_request.text)
                 if command == "" or command.lower() == "help":
-                    return self._global_help(slash_slack_request, visible_in_channel="visible" in flags)
+                    return self._global_help(slash_slacker_request, visible_in_channel="visible" in flags)
 
                 if command not in self.commands:
                     return _make_block_message(
-                        _command_not_found(slash_slack_request),
+                        _command_not_found(slash_slacker_request),
                         visible_in_channel=False,
                     )
                 global_flags = flags.intersection(self.global_flags)
                 if "help" in global_flags:
                     return self.commands[command]._help(
-                        slash_slack_request=slash_slack_request,
+                        slash_slacker_request=slash_slacker_request,
                         visible_in_channel="visible" in global_flags,
                     )
                 parsed_args = self.commands[command].parse_args(args)
                 if parsed_args is None:
                     return _make_block_message(
-                        _invalid_args(slash_slack_request=slash_slack_request, command=command),
+                        _invalid_args(slash_slacker_request=slash_slacker_request, command=command),
                         visible_in_channel=False,
                     )
 
@@ -211,7 +211,7 @@ class SlashSlack:
                     parsed_args,
                     flags.difference(self.global_flags),
                     global_flags,
-                    slash_slack_request,
+                    slash_slacker_request,
                 )
 
                 return self.make_success_acknowledge_response(command)
@@ -242,14 +242,14 @@ class SlashSlack:
 
     async def _run_before_request_function(
         self,
-        fn: Callable[[SlashSlackRequest], Any],
-        slash_slack_request: SlashSlackRequest,
+        fn: Callable[[SlashSlackerRequest], Any],
+        slash_slacker_request: SlashSlackerRequest,
     ) -> None:
         try:
             if inspect.iscoroutinefunction(fn):
-                await fn(slash_slack_request)
+                await fn(slash_slacker_request)
             else:
-                result = await asyncio.to_thread(fn, slash_slack_request)
+                result = await asyncio.to_thread(fn, slash_slacker_request)
                 if inspect.isawaitable(result):
                     await result
         except Exception:
@@ -277,12 +277,12 @@ class SlashSlack:
 
     def add_before_request_function(
         self,
-        func: Callable[[SlashSlackRequest], None | Coroutine[Any, Any, None]],
+        func: Callable[[SlashSlackerRequest], None | Coroutine[Any, Any, None]],
     ) -> None:
         """
         Register a function that will be called for every valid request.
 
-        This function should take one argument of the type `SlashSlackRequest` and return None.
+        This function should take one argument of the type `SlashSlackerRequest` and return None.
 
         """
         self.before_request_functions.append(func)
@@ -296,13 +296,13 @@ class SlashSlack:
         visible_in_channel: bool | None = False,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """
-        Decorator for defining a command within a SlashSlack app.
+        Decorator for defining a command within a SlashSlacker app.
 
-        command (str): The first word used for routing between commands within a SlashSlack app.
+        command (str): The first word used for routing between commands within a SlashSlacker app.
         help    (str): The help content for this command.
         summary (str): The summary/title for this command.
 
-        /slash-slack command
+        /slash-slacker command
         """
 
         def decorator_command(func: Callable[..., Any]) -> Callable[..., Any]:
@@ -310,7 +310,7 @@ class SlashSlack:
                 raise DuplicateCommandException(f"The command {command} has already been registered.")
             params, flags, request_arg = _parse_func_params(func)
             is_async = inspect.iscoroutinefunction(func)
-            self.commands[command] = SlashSlackCommand(
+            self.commands[command] = SlashSlackerCommand(
                 command=command,
                 func=func,
                 flags=flags,
@@ -330,32 +330,34 @@ class SlashSlack:
 
         return decorator_command
 
-    def _global_help(self, slash_slack_request: SlashSlackRequest, visible_in_channel: bool = False) -> dict[str, Any]:
+    def _global_help(
+        self, slash_slacker_request: SlashSlackerRequest, visible_in_channel: bool = False
+    ) -> dict[str, Any]:
         """
-        Generates the global help for this SlashSlack bot.
+        Generates the global help for this SlashSlacker bot.
         """
         _GLOBAL_HELP = f"""
 *Help:*
 > To view help for a specific command use the `--help` flag
-> example: `{slash_slack_request.command} <command> --help`
+> example: `{slash_slacker_request.command} <command> --help`
 
 > To make a reply visible in the channel use the `--visible` flag
-> example: `{slash_slack_request.command} <command> --visible`
+> example: `{slash_slacker_request.command} <command> --visible`
 
 {self.description if self.description else ""}
 
 *Available Commands:*
-{self._generate_command_signatures(slash_slack_request)}
+{self._generate_command_signatures(slash_slacker_request)}
         """.strip()
         return _make_block_message(_GLOBAL_HELP, visible_in_channel=visible_in_channel)
 
-    def _generate_command_signatures(self, slash_slack_request: SlashSlackRequest) -> str:
+    def _generate_command_signatures(self, slash_slacker_request: SlashSlackerRequest) -> str:
         signature_help_contents = []
         for _command_text, command in self.commands.items():
             signature_help_contents.append(
                 f"""
 {f"> {command.summary}" if command.summary else ""}
-> `{slash_slack_request.command}` {command._generate_command_signature()}
+> `{slash_slacker_request.command}` {command._generate_command_signature()}
             """.strip()
             )
         return "\n\n".join(signature_help_contents)
@@ -402,10 +404,10 @@ def _parse_func_params(
         annotation = type_hints.get(name, None if param.annotation is param.empty else param.annotation)
         default = None if param.default is param.empty else param.default
 
-        if annotation is SlashSlackRequest:
+        if annotation is SlashSlackerRequest:
             if request_arg is not None:
-                raise MultipleSlashSlackRequestParametersException(
-                    f"Function {func.__name__} has a two SlashSlackRequest parameters. This is not allowed."
+                raise MultipleSlashSlackerRequestParametersException(
+                    f"Function {func.__name__} has a two SlashSlackerRequest parameters. This is not allowed."
                 )
             request_arg = (name, index)
             continue
@@ -460,21 +462,21 @@ def _parse_func_params(
     return params, flags, request_arg
 
 
-def _command_not_found(slack_slash_request: SlashSlackRequest) -> str:
+def _command_not_found(slash_slacker_request: SlashSlackerRequest) -> str:
     return f"""
-The command `{slack_slash_request.command} {slack_slash_request.text}` did not match any known commands.
-To view help run the command `{slack_slash_request.command} help`
+The command `{slash_slacker_request.command} {slash_slacker_request.text}` did not match any known commands.
+To view help run the command `{slash_slacker_request.command} help`
     """.strip()
 
 
-def _invalid_args(slash_slack_request: SlashSlackRequest, command: str) -> str:
+def _invalid_args(slash_slacker_request: SlashSlackerRequest, command: str) -> str:
     return f"""
 The command run was unable to be processed:
 ```
-{slash_slack_request.command} {slash_slack_request.text}
+{slash_slacker_request.command} {slash_slacker_request.text}
 ```
 To view help use the command:
 ```
-{slash_slack_request.command} {command} --help
+{slash_slacker_request.command} {command} --help
 ```
     """.strip()

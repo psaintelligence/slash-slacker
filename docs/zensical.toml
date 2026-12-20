@@ -1,21 +1,22 @@
 [project]
-site_name = "PSA Intelligence slash-slack"
-site_url = "https://psaintelligence.github.io/slash-slack/"
+site_name = "PSA Intelligence Slash Slacker"
+site_url = "https://psaintelligence.github.io/slash-slacker/"
 site_author = "PSA Intelligence Pte Ltd"
 site_description = "Python/FastAPI framework for building Slack slash-command bots"
-repo_url = "https://github.com/psaintelligence/slash-slack"
-repo_name = "psaintelligence/slash-slack"
+repo_url = "https://github.com/psaintelligence/slash-slacker"
+repo_name = "psaintelligence/slash-slacker"
 copyright = "Copyright &copy; 2026 PSA Intelligence Pte Ltd"
 docs_dir = "docs"
 extra_css = ["assets/css/extra.css"]
 
 nav = [
-    { "slash-slack" = [
+    { "Slash Slacker" = [
         { "Home" = "index.md" },
         { "Tutorial" = "tutorial.md" },
         { "Deployment & Testing" = "deployment.md" },
         { "License" = "license.md" },
     ] },
+    { "PyPI" = "https://pypi.org/project/slash-slacker/" },
     { "GitHub" = "https://github.com/psaintelligence" },
     { "PSA Intelligence" = "https://www.psaintelligence.com" },
 ]
@@ -42,7 +43,11 @@ accent = "purple"
 
 [[project.extra.social]]
 icon = "fontawesome/brands/github"
-link = "https://github.com/psaintelligence/slash-slack"
+link = "https://github.com/psaintelligence/slash-slacker"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/python"
+link = "https://pypi.org/project/slash-slacker/"
 
 [project.markdown_extensions.abbr]
 [project.markdown_extensions.admonition]

@@ -245,7 +245,7 @@ wheels = [
 ]
 
 [[package]]
-name = "slash-slack-docs"
+name = "slash-slacker-docs"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

@@ -1,4 +1,4 @@
-from slash_slack.slash_slack import _parse_command_text
+from slash_slacker.slash_slacker import _parse_command_text
 
 
 class TestParseCommandText:

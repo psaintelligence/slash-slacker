@@ -7,10 +7,10 @@ from unittest.mock import patch
 import aiohttp
 import pytest
 
-from slash_slack import Flag, Float, Int, SlashSlackRequest, String, UnknownLengthList
-from slash_slack.slash_slack_command import (
+from slash_slacker import Flag, Float, Int, SlashSlackerRequest, String, UnknownLengthList
+from slash_slacker.slash_slacker_command import (
     DEFAULT_CALLBACK_TIMEOUT,
-    SlashSlackCommand,
+    SlashSlackerCommand,
     is_valid_response_url,
 )
 
@@ -35,7 +35,7 @@ def e() -> None:
     pass
 
 
-def f(s: str, slash_slack_request: SlashSlackRequest) -> None:
+def f(s: str, slash_slacker_request: SlashSlackerRequest) -> None:
     pass
 
 
@@ -47,8 +47,8 @@ def make_request(
     user_name: str = "John Doe",
     text: str | None = "a text",
     response_url: str = "https://hooks.slack.com/commands/T123/456/abc",
-) -> SlashSlackRequest:
-    return SlashSlackRequest(
+) -> SlashSlackerRequest:
+    return SlashSlackerRequest(
         token="test",
         team_id="123",
         team_domain="123",
@@ -107,13 +107,13 @@ class _FakeSession:
         return _FakeResponse()
 
 
-class TestSlashSlackCommand:
+class TestSlashSlackerCommand:
     def test_parse_args_no_args(self):
-        command = SlashSlackCommand(command="test", func=e, flags=[], args_type=[], request_arg=None)
+        command = SlashSlackerCommand(command="test", func=e, flags=[], args_type=[], request_arg=None)
         assert command.parse_args("") == []
 
     def test_parse_args_one_string(self):
-        command = SlashSlackCommand(
+        command = SlashSlackerCommand(
             command="test",
             func=a,
             flags=[],
@@ -124,7 +124,7 @@ class TestSlashSlackCommand:
         assert command.parse_args("test me multiple words one arg") == ["test me multiple words one arg"]
 
     def test_parse_args_multiple_types(self):
-        command = SlashSlackCommand(
+        command = SlashSlackerCommand(
             command="test",
             func=b,
             flags=[],
@@ -136,7 +136,7 @@ class TestSlashSlackCommand:
         assert command.parse_args("test 1 1.0") == ["test", 1, 1.0]
 
     def test_parse_args_unknown_length_list(self):
-        command = SlashSlackCommand(
+        command = SlashSlackerCommand(
             command="test",
             func=d,
             flags=[],
@@ -151,7 +151,7 @@ class TestSlashSlackCommand:
         assert command.parse_args("a b") == ["a", ["b"]]
 
     def test_parse_args_empty(self):
-        command = SlashSlackCommand(
+        command = SlashSlackerCommand(
             command="test",
             func=a,
             flags=[],
@@ -161,7 +161,7 @@ class TestSlashSlackCommand:
         assert command.parse_args("") == [""]
 
     def test_parse_args_too_few(self):
-        command = SlashSlackCommand(
+        command = SlashSlackerCommand(
             command="test",
             func=b,
             flags=[],
@@ -171,7 +171,7 @@ class TestSlashSlackCommand:
         assert command.parse_args("test 1") is None
 
     def test_parse_args_too_many(self):
-        command = SlashSlackCommand(
+        command = SlashSlackerCommand(
             command="test",
             func=b,
             flags=[],
@@ -181,7 +181,7 @@ class TestSlashSlackCommand:
         assert command.parse_args("test 1 2.0 3.0") is None
 
     def test_parse_args_wrong_type(self):
-        command = SlashSlackCommand(
+        command = SlashSlackerCommand(
             command="test",
             func=b,
             flags=[],
@@ -191,7 +191,7 @@ class TestSlashSlackCommand:
         assert command.parse_args("test 1.0 abc") is None
 
     def test_hydrate_func_args(self):
-        command = SlashSlackCommand(
+        command = SlashSlackerCommand(
             command="test",
             func=b,
             flags=[],
@@ -201,7 +201,7 @@ class TestSlashSlackCommand:
         assert command._hydrate_func_args(["test", 123, 10.0], set(), SLASH_SLACK_REQUEST) == ["test", 123, 10.0]
 
     def test_hydrate_func_args_flags(self):
-        command = SlashSlackCommand(
+        command = SlashSlackerCommand(
             command="test",
             func=g,
             flags=[("fl", Flag(), 1)],
@@ -212,12 +212,12 @@ class TestSlashSlackCommand:
         assert command._hydrate_func_args(["test", 123], {"fl"}, SLASH_SLACK_REQUEST) == ["test", True, 123]
 
     def test_hydrate_func_args_request_arg(self):
-        command = SlashSlackCommand(
+        command = SlashSlackerCommand(
             command="test",
             func=f,
             flags=[],
             args_type=[("s", String(), 0)],
-            request_arg=("slash_slack_request", 1),
+            request_arg=("slash_slacker_request", 1),
         )
         assert command._hydrate_func_args(["test"], set(), SLASH_SLACK_REQUEST) == ["test", SLASH_SLACK_REQUEST]
 
@@ -230,9 +230,9 @@ class TestSlashSlackCommand:
             created_sessions.append(session)
             return session
 
-        with patch("slash_slack.slash_slack_command.aiohttp.ClientSession", side_effect=session_factory):
+        with patch("slash_slacker.slash_slacker_command.aiohttp.ClientSession", side_effect=session_factory):
             # Default: ephemeral
-            cmd_default = SlashSlackCommand(
+            cmd_default = SlashSlackerCommand(
                 command="plain",
                 func=lambda: "hello",
                 flags=[],
@@ -248,7 +248,7 @@ class TestSlashSlackCommand:
             assert captured[-1][1]["response_type"] == "in_channel"
 
             # Command-level visible_in_channel=True
-            cmd_visible = SlashSlackCommand(
+            cmd_visible = SlashSlackerCommand(
                 command="vis",
                 func=lambda: "hello",
                 flags=[],
@@ -260,7 +260,7 @@ class TestSlashSlackCommand:
             assert captured[-1][1]["response_type"] == "in_channel"
 
             # Response-level tuple override to True
-            cmd_override_true = SlashSlackCommand(
+            cmd_override_true = SlashSlackerCommand(
                 command="ovr_true",
                 func=lambda: ("override visible", True),
                 flags=[],
@@ -272,7 +272,7 @@ class TestSlashSlackCommand:
             assert captured[-1][1]["blocks"][0]["text"]["text"] == "override visible"
 
             # Response-level tuple override to False beats --visible and visible_in_channel=True
-            cmd_override_false = SlashSlackCommand(
+            cmd_override_false = SlashSlackerCommand(
                 command="ovr_false",
                 func=lambda: ("override private", False),
                 flags=[],
@@ -285,7 +285,7 @@ class TestSlashSlackCommand:
             assert captured[-1][1]["blocks"][0]["text"]["text"] == "override private"
 
             # Non-(payload, bool) tuple is NOT unwrapped
-            cmd_tuple = SlashSlackCommand(
+            cmd_tuple = SlashSlackerCommand(
                 command="tup",
                 func=lambda: ("a", "b"),
                 flags=[],
@@ -304,7 +304,7 @@ class TestSlashSlackCommand:
         def session_factory(*_args: Any, **kwargs: Any) -> _FakeSession:
             return _FakeSession(captured, timeout=kwargs.get("timeout"))
 
-        cmd_holder: dict[str, SlashSlackCommand] = {}
+        cmd_holder: dict[str, SlashSlackerCommand] = {}
 
         def sync_handler() -> str:
             seen_threads.append(threading.get_ident())
@@ -312,7 +312,7 @@ class TestSlashSlackCommand:
             seen_users.append(req.user_name if req else None)
             return "ok"
 
-        cmd = SlashSlackCommand(
+        cmd = SlashSlackerCommand(
             command="ctx_sync",
             func=sync_handler,
             flags=[],
@@ -322,7 +322,7 @@ class TestSlashSlackCommand:
         cmd_holder["cmd"] = cmd
 
         assert cmd.slack_request is None
-        with patch("slash_slack.slash_slack_command.aiohttp.ClientSession", side_effect=session_factory):
+        with patch("slash_slacker.slash_slacker_command.aiohttp.ClientSession", side_effect=session_factory):
             await cmd.execute([], set(), set(), make_request(user_name="alice"))
         assert seen_users == ["alice"]
         assert seen_threads != [loop_thread_id]
@@ -334,7 +334,7 @@ class TestSlashSlackCommand:
             assert req.user_name == "bob"
             raise RuntimeError("boom")
 
-        fail_cmd = SlashSlackCommand(
+        fail_cmd = SlashSlackerCommand(
             command="ctx_fail",
             func=failing_handler,
             flags=[],
@@ -346,8 +346,8 @@ class TestSlashSlackCommand:
         cmd_holder["fail"] = fail_cmd
 
         with (
-            caplog.at_level("ERROR", logger="slash_slack"),
-            patch("slash_slack.slash_slack_command.aiohttp.ClientSession", side_effect=session_factory),
+            caplog.at_level("ERROR", logger="slash_slacker"),
+            patch("slash_slacker.slash_slacker_command.aiohttp.ClientSession", side_effect=session_factory),
         ):
             await fail_cmd.execute([], set(), {"visible"}, make_request(user_name="bob"))
 
@@ -365,7 +365,7 @@ class TestSlashSlackCommand:
         def session_factory(*_args: Any, **kwargs: Any) -> _FakeSession:
             return _FakeSession(captured, timeout=kwargs.get("timeout"))
 
-        cmd_holder: dict[str, SlashSlackCommand] = {}
+        cmd_holder: dict[str, SlashSlackerCommand] = {}
 
         async def async_handler() -> str:
             cmd = cmd_holder["cmd"]
@@ -384,7 +384,7 @@ class TestSlashSlackCommand:
             observed[name_before] = (name_before, name_after)
             return f"done {name_after}"
 
-        cmd = SlashSlackCommand(
+        cmd = SlashSlackerCommand(
             command="ctx_async",
             func=async_handler,
             flags=[],
@@ -394,7 +394,7 @@ class TestSlashSlackCommand:
         )
         cmd_holder["cmd"] = cmd
 
-        with patch("slash_slack.slash_slack_command.aiohttp.ClientSession", side_effect=session_factory):
+        with patch("slash_slacker.slash_slacker_command.aiohttp.ClientSession", side_effect=session_factory):
             await asyncio.gather(
                 cmd.execute([], set(), set(), make_request(user_name="alice")),
                 cmd.execute([], set(), set(), make_request(user_name="bob")),
@@ -412,13 +412,13 @@ class TestSlashSlackCommand:
         def session_factory(*_args: Any, **kwargs: Any) -> _FakeSession:
             return _FakeSession(captured, timeout=kwargs.get("timeout"))
 
-        with patch("slash_slack.slash_slack_command.aiohttp.ClientSession", side_effect=session_factory):
+        with patch("slash_slacker.slash_slacker_command.aiohttp.ClientSession", side_effect=session_factory):
             for return_val in (None, "", (None, True), ("", False)):
 
                 def _make_handler(val: Any = return_val) -> Any:
                     return lambda: val
 
-                cmd = SlashSlackCommand(
+                cmd = SlashSlackerCommand(
                     command="silent",
                     func=_make_handler(),
                     flags=[],
@@ -437,7 +437,7 @@ class TestSlashSlackCommand:
             called = True
             return "should not send"
 
-        cmd = SlashSlackCommand(
+        cmd = SlashSlackerCommand(
             command="ssrf",
             func=handler,
             flags=[],
@@ -446,7 +446,7 @@ class TestSlashSlackCommand:
             dev=False,
         )
         with patch(
-            "slash_slack.slash_slack_command.aiohttp.ClientSession",
+            "slash_slacker.slash_slacker_command.aiohttp.ClientSession",
             side_effect=lambda *_a, **_kw: _FakeSession(captured),
         ):
             await cmd.execute(
@@ -473,7 +473,7 @@ class TestSlashSlackCommand:
             text = f"{name}:{count}"
             return text.upper() if loud else text
 
-        cmd = SlashSlackCommand(
+        cmd = SlashSlackerCommand(
             command="dec",
             func=decorated,
             flags=[("loud", Flag(), 2)],
@@ -482,7 +482,7 @@ class TestSlashSlackCommand:
         )
         assert cmd._hydrate_func_args(["alice", 3], {"loud"}, SLASH_SLACK_REQUEST) == ["alice", 3, True]
         with patch(
-            "slash_slack.slash_slack_command.aiohttp.ClientSession",
+            "slash_slacker.slash_slacker_command.aiohttp.ClientSession",
             side_effect=lambda *_a, **_kw: _FakeSession(captured),
         ):
             await cmd.execute(["alice", 3], {"loud"}, set(), SLASH_SLACK_REQUEST)
@@ -492,7 +492,7 @@ class TestSlashSlackCommand:
         captured: list[tuple[str, dict[str, Any]]] = []
         shared_session = _FakeSession(captured, timeout=DEFAULT_CALLBACK_TIMEOUT)
 
-        cmd = SlashSlackCommand(
+        cmd = SlashSlackerCommand(
             command="shared",
             func=lambda: "hi",
             flags=[],

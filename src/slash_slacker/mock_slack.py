@@ -22,7 +22,7 @@ _BASE_PARAMS: dict[str, Any] = {
     "channel_name": "test",
     "user_id": "U2147483697",
     "user_name": "John Doe",
-    "command": "/slash-slack",
+    "command": "/slash-slacker",
     "text": None,
     "response_url": f"http://localhost:{_CALLBACK_SERVER_PORT}",
     "trigger_id": "13345224609.738474920.8088930838d88f008e0",
@@ -70,12 +70,12 @@ def _parse_args() -> tuple[int, str]:
         "--port",
         default=9002,
         type=int,
-        help="The port which the SlashSlack server is running.",
+        help="The port which the SlashSlacker server is running.",
     )
     parser.add_argument(
         "--path",
-        default="/slash_slack",
-        help="The path which the SlashSlack server is listening.",
+        default="/slash_slacker",
+        help="The path which the SlashSlacker server is listening.",
     )
 
     args = parser.parse_args()

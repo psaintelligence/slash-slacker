@@ -1,6 +1,6 @@
-from slash_slack import Enum, Flag, Float, SlashSlack, String, UnknownLengthList
+from slash_slacker import Enum, Flag, Float, SlashSlacker, String, UnknownLengthList
 
-slash = SlashSlack(
+slash = SlashSlacker(
     dev=True,
     description="A python framework for slack slash bots.",
     acknowledge_response="Working on your request...",

@@ -3,7 +3,7 @@ import threading
 from http.server import HTTPServer
 from unittest.mock import MagicMock, patch
 
-from slash_slack import mock_slack
+from slash_slacker import mock_slack
 
 
 class TestMockSlackCallbackHandler:
@@ -90,7 +90,7 @@ def test_main_shuts_down_server_on_keyboard_interrupt():
     fake_server = MagicMock(spec=HTTPServer)
 
     with (
-        patch.object(mock_slack, "_parse_args", return_value=(9002, "/slash_slack")),
+        patch.object(mock_slack, "_parse_args", return_value=(9002, "/slash_slacker")),
         patch.object(mock_slack, "HTTPServer", return_value=fake_server),
         patch("builtins.input", side_effect=KeyboardInterrupt),
     ):

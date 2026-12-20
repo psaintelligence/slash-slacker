@@ -1,4 +1,4 @@
-from slash_slack.arg_types import (
+from slash_slacker.arg_types import (
     EnumType,
     FloatType,
     IntType,

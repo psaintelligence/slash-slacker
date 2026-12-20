@@ -1,4 +1,4 @@
-# Install the PSA Intelligence fork of slash-slack (>=0.3.0)
-slash-slack @ https://github.com/psaintelligence/slash-slack/archive/refs/heads/main.tar.gz
+# Install the PSA Intelligence fork of slash-slacker (>=0.3.0)
+slash-slacker @ https://github.com/psaintelligence/slash-slacker/archive/refs/heads/main.tar.gz
 requests>=2.32.0
 uvicorn>=0.30.0

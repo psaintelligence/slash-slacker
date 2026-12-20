@@ -2,9 +2,9 @@ import os
 from urllib.parse import quote
 
 import requests
-from slash_slack import Enum, Flag, Float, SlashSlack, String, UnknownLengthList
+from slash_slacker import Enum, Flag, Float, SlashSlacker, String, UnknownLengthList
 
-slash = SlashSlack(
+slash = SlashSlacker(
     signing_secret=os.environ["SLACK_SIGNING_SECRET"],
     description="An example Slack slash command server.",
 )

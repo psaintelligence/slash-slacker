@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 
 
-class SlashSlackRequest(BaseModel):
+class SlashSlackerRequest(BaseModel):
     """
     The parsed request from the slash command.
     """

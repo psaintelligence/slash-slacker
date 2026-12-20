@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from slash_slack import Flag, SlashSlack, SlashSlackRequest
-from slash_slack.arg_types import FloatType, IntType, StringType
-from slash_slack.exceptions import InvalidAnnotationException
-from slash_slack.slash_slack import _parse_func_params
+from slash_slacker import Flag, SlashSlacker, SlashSlackerRequest
+from slash_slacker.arg_types import FloatType, IntType, StringType
+from slash_slacker.exceptions import InvalidAnnotationException
+from slash_slacker.slash_slacker import _parse_func_params
 
 
 def test_parse_func_params_with_future_annotations():
@@ -13,7 +13,7 @@ def test_parse_func_params_with_future_annotations():
         text: str,
         count: int,
         ratio: float,
-        req: SlashSlackRequest,
+        req: SlashSlackerRequest,
         verbose: bool = Flag(),
     ) -> str:
         return f"{text}-{count}-{ratio}-{req.user_name}-{verbose}"
@@ -31,10 +31,10 @@ def test_parse_func_params_with_future_annotations():
 
 
 def test_command_registration_with_future_annotations():
-    slash = SlashSlack(dev=True)
+    slash = SlashSlacker(dev=True)
 
     @slash.command("greet")
-    def greet(name: str, times: int, req: SlashSlackRequest) -> str:
+    def greet(name: str, times: int, req: SlashSlackerRequest) -> str:
         return f"{name} x{times} ({req.user_name})"
 
     cmd = slash.commands["greet"]

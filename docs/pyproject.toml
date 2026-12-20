@@ -1,7 +1,7 @@
 [project]
-name = "slash-slack-docs"
+name = "slash-slacker-docs"
 version = "0.1.0"
-description = "slash-slack Documentation"
+description = "slash-slacker Documentation"
 requires-python = ">=3.12, <4"
 dependencies = [
     "zensical>=0.1.5",

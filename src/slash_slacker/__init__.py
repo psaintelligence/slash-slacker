@@ -1,6 +1,6 @@
 from .arg_functions import Enum, Flag, Float, Int, String, UnknownLengthList
-from .slash_slack import SlashSlack
-from .slash_slack_request import SlashSlackRequest
+from .slash_slacker import SlashSlacker
+from .slash_slacker_request import SlashSlackerRequest
 
 __version__ = "0.3.0"
 
@@ -9,8 +9,8 @@ __all__ = [
     "Flag",
     "Float",
     "Int",
-    "SlashSlack",
-    "SlashSlackRequest",
+    "SlashSlacker",
+    "SlashSlackerRequest",
     "String",
     "UnknownLengthList",
     "__version__",

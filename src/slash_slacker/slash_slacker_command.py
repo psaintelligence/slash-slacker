@@ -15,7 +15,7 @@ from .arg_types import (
     UnknownLengthListType,
 )
 from .blocks import _make_block_message
-from .slash_slack_request import SlashSlackRequest
+from .slash_slacker_request import SlashSlackerRequest
 
 _NL = "\n"
 
@@ -24,7 +24,7 @@ _DEFAULT_ERROR_MESSAGE = (
     "I was unable to respond to your request due to an internal error. Please contact the bot administrator."
 )
 
-logger = logging.getLogger("slash_slack")
+logger = logging.getLogger("slash_slacker")
 
 
 def is_valid_response_url(url: str, *, dev: bool = False) -> bool:
@@ -61,7 +61,7 @@ def is_valid_response_url(url: str, *, dev: bool = False) -> bool:
     )
 
 
-class SlashSlackCommand:
+class SlashSlackerCommand:
     """
     Abstraction for running command functions. Input parsing, command execution, and command help live here.
     """
@@ -77,7 +77,7 @@ class SlashSlackCommand:
     acknowledge_response: dict[str, Any] | None = None
     visible_in_channel: bool = False
     dev: bool = False
-    _slash_slack_request_var: ContextVar[SlashSlackRequest | None]
+    _slash_slacker_request_var: ContextVar[SlashSlackerRequest | None]
     _http_session_provider: Callable[[], aiohttp.ClientSession] | None
     _error_message_provider: Callable[[], str]
     _callback_timeout: aiohttp.ClientTimeout
@@ -114,11 +114,11 @@ class SlashSlackCommand:
         self._http_session_provider = http_session_provider
         self._error_message_provider = error_message_provider or (lambda: _DEFAULT_ERROR_MESSAGE)
         self._callback_timeout = callback_timeout
-        self._slash_slack_request_var = ContextVar(f"slash_slack_request_{command}_{id(self)}", default=None)
+        self._slash_slacker_request_var = ContextVar(f"slash_slacker_request_{command}_{id(self)}", default=None)
 
     @property
-    def slack_request(self) -> SlashSlackRequest | None:
-        return self._slash_slack_request_var.get()
+    def slack_request(self) -> SlashSlackerRequest | None:
+        return self._slash_slacker_request_var.get()
 
     def parse_args(self, args: str) -> list[Any] | None:
         """
@@ -151,13 +151,13 @@ class SlashSlackCommand:
         self,
         args: list[Any],
         flags: set[str],
-        slash_slack_request: SlashSlackRequest,
+        slash_slacker_request: SlashSlackerRequest,
     ) -> list[Any]:
         sig = inspect.signature(self.func)
         f_args: list[Any] = [None for _ in range(len(sig.parameters))]
         if self.request_arg is not None:
             _, i = self.request_arg
-            f_args[i] = slash_slack_request
+            f_args[i] = slash_slacker_request
 
         for i, value in enumerate(args):
             f_args[self.args_type[i][2]] = value
@@ -169,13 +169,13 @@ class SlashSlackCommand:
         self,
         args: list[Any],
         flags: set[str],
-        slash_slack_request: SlashSlackRequest,
+        slash_slacker_request: SlashSlackerRequest,
     ) -> inspect.BoundArguments:
         sig = inspect.signature(self.func)
         values: dict[str, Any] = {}
         if self.request_arg is not None:
             req_name, _ = self.request_arg
-            values[req_name] = slash_slack_request
+            values[req_name] = slash_slacker_request
         for i, value in enumerate(args):
             values[self.args_type[i][0]] = value
         for name, _, _ in self.flags:
@@ -227,23 +227,23 @@ class SlashSlackCommand:
         args: list[Any],
         flags: set[str],
         global_flags: set[str],
-        slash_slack_request: SlashSlackRequest,
+        slash_slacker_request: SlashSlackerRequest,
     ) -> None:
         """
         Executes this command given already parsed args, flags, and global_flags.
         """
-        if not is_valid_response_url(slash_slack_request.response_url, dev=self.dev):
+        if not is_valid_response_url(slash_slacker_request.response_url, dev=self.dev):
             logger.error(
                 "Refusing to execute command '%s' with disallowed response_url: %r",
                 self.command,
-                slash_slack_request.response_url,
+                slash_slacker_request.response_url,
             )
             return
 
         had_error = False
-        token = self._slash_slack_request_var.set(slash_slack_request)
+        token = self._slash_slacker_request_var.set(slash_slacker_request)
         try:
-            bound = self._bind_func_args(args, flags, slash_slack_request)
+            bound = self._bind_func_args(args, flags, slash_slacker_request)
             if self.is_async:
                 response = await self.func(*bound.args, **bound.kwargs)
             else:
@@ -255,7 +255,7 @@ class SlashSlackCommand:
             response = self._error_message_provider()
             had_error = True
         finally:
-            self._slash_slack_request_var.reset(token)
+            self._slash_slacker_request_var.reset(token)
 
         if had_error:
             visible_in_channel = False
@@ -271,16 +271,16 @@ class SlashSlackCommand:
         if not payload:
             return
 
-        await self._post_callback(slash_slack_request.response_url, payload)
+        await self._post_callback(slash_slacker_request.response_url, payload)
 
-    def _help(self, slash_slack_request: SlashSlackRequest, visible_in_channel: bool = False) -> dict[str, Any]:
+    def _help(self, slash_slacker_request: SlashSlackerRequest, visible_in_channel: bool = False) -> dict[str, Any]:
         """
         Generates the help text response for this command. Returns Slack Block Kit.
         """
         _HELP = f"""
 {f"*{self.summary}*" if self.summary else ""}
 {f"> {self.help}" if self.help else ""}
-`{slash_slack_request.command}` {self._generate_command_signature()}
+`{slash_slacker_request.command}` {self._generate_command_signature()}
 Parameters:
 {self._generate_parameter_help()}
 {"Flags:" if len(self.flags) > 0 else ""}

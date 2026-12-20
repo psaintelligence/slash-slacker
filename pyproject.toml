@@ -3,16 +3,16 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]
-path = "src/slash_slack/__init__.py"
+path = "src/slash_slacker/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/slash_slack"]
+packages = ["src/slash_slacker"]
 
 [tool.uv]
 exclude-newer = "14 days ago"
 
 [project]
-name = "slash-slack"
+name = "slash-slacker"
 dynamic = ["version"]
 description = "A Python/FastAPI framework for building Slack slash-command bots."
 readme = "README.md"
@@ -39,14 +39,14 @@ keywords = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/psaintelligence/slash-slack"
-Repository = "https://github.com/psaintelligence/slash-slack"
-Documentation = "https://psaintelligence.github.io/slash-slack/"
-"Bug Tracker" = "https://github.com/psaintelligence/slash-slack/issues"
+Homepage = "https://github.com/psaintelligence/slash-slacker"
+Repository = "https://github.com/psaintelligence/slash-slacker"
+Documentation = "https://psaintelligence.github.io/slash-slacker/"
+"Bug Tracker" = "https://github.com/psaintelligence/slash-slacker/issues"
 Upstream = "https://github.com/henryivesjones/slash-slack"
 
 [project.scripts]
-mock-slack = "slash_slack.mock_slack:main"
+mock-slack = "slash_slacker.mock_slack:main"
 
 [dependency-groups]
 dev = [
@@ -65,16 +65,16 @@ line-length = 120
 select = ["E", "W", "F", "I", "B", "C4", "UP", "SIM"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["slash_slack"]
+known-first-party = ["slash_slacker"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = [
-    "slash_slack.Enum",
-    "slash_slack.Flag",
-    "slash_slack.Float",
-    "slash_slack.Int",
-    "slash_slack.String",
-    "slash_slack.UnknownLengthList",
+    "slash_slacker.Enum",
+    "slash_slacker.Flag",
+    "slash_slacker.Float",
+    "slash_slacker.Int",
+    "slash_slacker.String",
+    "slash_slacker.UnknownLengthList",
     "Enum",
     "Flag",
     "Float",
@@ -86,7 +86,7 @@ extend-immutable-calls = [
 [tool.basedpyright]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
-include = ["src/slash_slack", "tests"]
+include = ["src/slash_slacker", "tests"]
 exclude = ["**/node_modules", "**/__pycache__", "venv", ".venv"]
 
 [tool.pytest.ini_options]

@@ -1,7 +1,8 @@
-# slash-slack
+# PSA Intelligence Slash Slacker
 
-[![Checks](https://github.com/psaintelligence/slash-slack/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/psaintelligence/slash-slack/actions/workflows/checks.yml)
-[![Docs](https://github.com/psaintelligence/slash-slack/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/psaintelligence/slash-slack/actions/workflows/docs.yml)
+[![PyPI](https://img.shields.io/pypi/v/slash-slacker.svg)](https://pypi.org/project/slash-slacker/)
+[![Project Tests](https://github.com/psaintelligence/slash-slacker/actions/workflows/project-tests.yml/badge.svg?branch=main)](https://github.com/psaintelligence/slash-slacker/actions/workflows/project-tests.yml)
+[![Docs](https://github.com/psaintelligence/slash-slacker/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/psaintelligence/slash-slacker/actions/workflows/docs.yml)
 ![Python](https://img.shields.io/badge/python-%3E%3D3.12-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
@@ -9,18 +10,18 @@ A Python/FastAPI framework for building Slack slash-command bots — maintained 
 
 Get input parsing and validation, command routing, async responses, auto-generated help dialogs, 3-tier response visibility, async-safe request context access, and Slack Block Kit message formatting out of the box.
 
-Documentation: **[https://psaintelligence.github.io/slash-slack/](https://psaintelligence.github.io/slash-slack/)**
+Documentation: **[https://psaintelligence.github.io/slash-slacker/](https://psaintelligence.github.io/slash-slacker/)**
 
-`slash-slack` is a web server with a single endpoint (by default `/slash_slack`). In order to connect the Slack Slash command with the `slash-slack` server, the server must be publicly accessible and configured with Slack. See the [Slack slash command documentation](https://api.slack.com/interactivity/slash-commands).
+`slash-slacker` is a web server with a single endpoint (by default `/slash_slacker`). In order to connect the Slack Slash command with the `slash-slacker` server, the server must be publicly accessible and configured with Slack. See the [Slack slash command documentation](https://api.slack.com/interactivity/slash-commands).
 
 ```python
-# EX: /slash-slack math 10 * 10
+# EX: /slash-slacker math 10 * 10
 # Response: 100.0
 import os
 
-from slash_slack import Enum, Float, SlashSlack
+from slash_slacker import Enum, Float, SlashSlacker
 
-slash = SlashSlack(signing_secret=os.environ["SLACK_SIGNING_SECRET"])
+slash = SlashSlacker(signing_secret=os.environ["SLACK_SIGNING_SECRET"])
 app = slash.get_fast_api()
 
 
@@ -40,32 +41,32 @@ def math_fn(
         return x / y
 ```
 
-View the step-by-step tutorial on the [documentation site](https://psaintelligence.github.io/slash-slack/tutorial/) (source: [`docs/docs/tutorial.md`](docs/docs/tutorial.md), example app: [`docs/examples/app/`](docs/examples/app/)).
+View the step-by-step tutorial on the [documentation site](https://psaintelligence.github.io/slash-slacker/tutorial/) (source: [`docs/docs/tutorial.md`](docs/docs/tutorial.md), example app: [`docs/examples/app/`](docs/examples/app/)).
 
-## Why use `slash-slack`?
+## Why use `slash-slacker`?
 
-Building a Slack slash bot can seem straightforward at first, but several complexities add friction. `slash-slack` handles them so you can focus on your command handlers.
+Building a Slack slash bot can seem straightforward at first, but several complexities add friction. `slash-slacker` handles them so you can focus on your command handlers.
 
 ### Webhook signature verification
 
-`slash-slack` verifies incoming requests were sent by Slack by validating the request signature. To disable signature verification during local development, pass `dev=True` when creating `SlashSlack`. OpenAPI schema/docs endpoints (`/docs`, `/redoc`, `/openapi.json`) are disabled by default.
+`slash-slacker` verifies incoming requests were sent by Slack by validating the request signature. To disable signature verification during local development, pass `dev=True` when creating `SlashSlacker`. OpenAPI schema/docs endpoints (`/docs`, `/redoc`, `/openapi.json`) are disabled by default.
 
 ### Command Response Timeout / Async responses
 
-Slack requires the slash-command webhook to respond within 3 seconds. `slash-slack` responds immediately (`201` when no acknowledge content is configured, or `200` with your custom `acknowledge_response`) and runs the command handler in a background task, posting the final result to `response_url`.
+Slack requires the slash-command webhook to respond within 3 seconds. `slash-slacker` responds immediately (`201` when no acknowledge content is configured, or `200` with your custom `acknowledge_response`) and runs the command handler in a background task, posting the final result to `response_url`.
 
-A global default can be set via `acknowledge_response` on `SlashSlack`, or per command via `@slash.command(..., acknowledge_response=...)`. Values are passed to `blocks._make_block_message` and can be a `str`, `dict` block, `list[str]`, or `list[dict]`. See [`docs/examples/example.py`](docs/examples/example.py) for an example.
+A global default can be set via `acknowledge_response` on `SlashSlacker`, or per command via `@slash.command(..., acknowledge_response=...)`. Values are passed to `blocks._make_block_message` and can be a `str`, `dict` block, `list[str]`, or `list[dict]`. See [`docs/examples/example.py`](docs/examples/example.py) for an example.
 
 ### Input Arg / Flag parsing
 
-`slash-slack` parses command input into pre-defined arguments and flags. Leading em-dash flags (`—help`, `—visible`) created by client auto-formatting are normalized to `--` automatically without altering spaced prose em-dashes (`foo — bar`).
+`slash-slacker` parses command input into pre-defined arguments and flags. Leading em-dash flags (`—help`, `—visible`) created by client auto-formatting are normalized to `--` automatically without altering spaced prose em-dashes (`foo — bar`).
 
 ### Auto-generated help
 
 Help dialogs are auto-generated from your commands, arguments, and flags:
 
-- Global help: `/slash-slack`, `/slash-slack help`, or `/slash-slack --help`
-- Command help: `/slash-slack <command> --help`
+- Global help: `/slash-slacker`, `/slash-slacker help`, or `/slash-slacker --help`
+- Command help: `/slash-slacker <command> --help`
 
 ### 3-tier response visibility
 
@@ -77,9 +78,9 @@ Visibility is resolved in increasing order of precedence:
 
 ### Request context access
 
-Access the incoming `SlashSlackRequest` either by:
+Access the incoming `SlashSlackerRequest` either by:
 
-- Adding a parameter annotated as `SlashSlackRequest` to your command handler, or
+- Adding a parameter annotated as `SlashSlackerRequest` to your command handler, or
 - Reading `slash.commands["<name>"].slack_request` inside a sync or async handler (backed by a `contextvars.ContextVar` so concurrent async invocations stay isolated).
 
 ### Response formatting
@@ -88,15 +89,15 @@ Strings are automatically wrapped in Slack Block Kit `mrkdwn` sections.
 
 ## Deployment
 
-`slash-slack` exposes a FastAPI ASGI app. Serve it with `uvicorn`:
+`slash-slacker` exposes a FastAPI ASGI app. Serve it with `uvicorn`:
 
 ```python
 # main.py
 import os
 
-from slash_slack import SlashSlack
+from slash_slacker import SlashSlacker
 
-slash = SlashSlack(signing_secret=os.environ["SLACK_SIGNING_SECRET"])
+slash = SlashSlacker(signing_secret=os.environ["SLACK_SIGNING_SECRET"])
 app = slash.get_fast_api()
 ```
 
@@ -106,7 +107,7 @@ uvicorn main:app --port 9002 --reload
 
 ## Development / Webhook Mocking
 
-A mock Slack webhook client (`mock-slack`) is bundled with `slash-slack`. Pass `dev=True` to disable signature verification while testing locally:
+A mock Slack webhook client (`mock-slack`) is bundled with `slash-slacker`. Pass `dev=True` to disable signature verification while testing locally:
 
 ```bash
 mock-slack
@@ -125,7 +126,7 @@ Boolean options that may appear anywhere in the command text (`--flag` or `—fl
 
 - **`String()`** — when the only non-flag parameter is `String()`, it receives the entire remaining command text.
 - **`UnknownLengthList(arg_type=...)`** — collects remaining space-delimited arguments into a typed list (must be the last non-flag parameter).
-- **`SlashSlackRequest`** — injects the full request payload.
+- **`SlashSlackerRequest`** — injects the full request payload.
 
 ## Screenshots
 
@@ -155,6 +156,7 @@ make lint        # Run ruff check and ruff format --check
 make typecheck   # Run basedpyright
 make test        # Run offline pytest suite
 make build       # Build sdist and wheel
+make smoke-wheel # Smoke-test built wheel in temp venv
 make docs-build  # Build Zensical site (--clean --strict)
 ```
 

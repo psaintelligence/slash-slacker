@@ -1,6 +1,6 @@
 import pytest
 
-from slash_slack.signature_verifier import Clock, SignatureVerifier
+from slash_slacker.signature_verifier import Clock, SignatureVerifier
 
 
 class _FixedClock(Clock):
