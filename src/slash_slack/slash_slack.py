@@ -1,14 +1,15 @@
 import inspect
 import logging
 import re
-from typing import Any, Callable, Coroutine, Dict, List, Optional, Set, Tuple, Union
+from collections.abc import Callable, Coroutine
+from typing import Any
 from urllib.parse import parse_qsl
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
-from slash_slack.arg_types import (
+from .arg_types import (
     BaseArgType,
     FlagType,
     FloatType,
@@ -16,8 +17,8 @@ from slash_slack.arg_types import (
     StringType,
     UnknownLengthListType,
 )
-from slash_slack.blocks import _make_block_message
-from slash_slack.exceptions import (
+from .blocks import _make_block_message
+from .exceptions import (
     DuplicateCommandException,
     InvalidAnnotationException,
     InvalidDefaultValueException,
@@ -25,9 +26,9 @@ from slash_slack.exceptions import (
     NoSigningSecretException,
     ParamAfterUnknownLengthListException,
 )
-from slash_slack.signature_verifier import SignatureVerifier
-from slash_slack.slash_slack_command import SlashSlackCommand
-from slash_slack.slash_slack_request import SlashSlackRequest
+from .signature_verifier import SignatureVerifier
+from .slash_slack_command import SlashSlackCommand
+from .slash_slack_request import SlashSlackRequest
 
 logger = logging.getLogger("slash_slack")
 
@@ -40,22 +41,22 @@ class SlashSlack:
     global_flags = {"visible", "help"}
     url_path: str
     description: str
-    contact: Optional[str] = None
+    contact: str | None = None
     app: FastAPI
-    commands: Dict[str, SlashSlackCommand]
+    commands: dict[str, SlashSlackCommand]
     dev: bool
-    signature_verifier: SignatureVerifier
-    before_request_functions: List[Callable]
-    acknowledge_response: Optional[dict] = None
+    signature_verifier: SignatureVerifier | None = None
+    before_request_functions: list[Callable[..., Any]]
+    acknowledge_response: dict[str, Any] | None = None
 
     def __init__(
         self,
         dev: bool = False,
-        signing_secret: Optional[str] = None,
+        signing_secret: str | None = None,
         url_path: str = "/slash_slack",
         description: str = "",
-        contact: Optional[str] = None,
-        acknowledge_response: Union[None, str, dict] = None,
+        contact: str | None = None,
+        acknowledge_response: None | str | dict[str, Any] = None,
     ):
         """
         Create a Slash Slack app.
@@ -66,14 +67,12 @@ class SlashSlack:
         """
         self.url_path = url_path
         self.description = description
-        self.app = FastAPI(title="SlashSlack", openapi_url=None)
+        self.app = FastAPI(title="SlashSlack", openapi_url=None, redoc_url=None, docs_url=None)
         self.commands = {}
         self.dev = dev
         self.contact = contact
         if acknowledge_response is not None:
-            self.acknowledge_response = _make_block_message(
-                acknowledge_response, visible_in_channel=False
-            )
+            self.acknowledge_response = _make_block_message(acknowledge_response, visible_in_channel=False)
 
         self.before_request_functions = []
 
@@ -82,7 +81,8 @@ class SlashSlack:
         else:
             if signing_secret is None:
                 raise NoSigningSecretException(
-                    "No signing secret provided. Either disable signature verification by running in dev mode, or provide the signing secret."
+                    "No signing secret provided. Either disable signature verification "
+                    "by running in dev mode, or provide the signing secret."
                 )
             self.signature_verifier = SignatureVerifier(signing_secret)
 
@@ -91,12 +91,10 @@ class SlashSlack:
             request_body = await request.body()
             if not self.dev:
                 if self.signature_verifier is None:
-                    raise HTTPException(
-                        status_code=500, detail="Internal Service Error"
-                    )
+                    raise HTTPException(status_code=500, detail="Internal Service Error")
                 if not self.signature_verifier.is_valid_request(
                     request_body,
-                    {key: value for key, value in request.headers.items()},
+                    dict(request.headers.items()),
                 ):
                     raise HTTPException(
                         status_code=403,
@@ -104,24 +102,18 @@ class SlashSlack:
                     )
             try:
                 request_form_data = dict(parse_qsl(request_body.decode()))
-                if request_form_data.get("ssl_check") == 1:
+                if request_form_data.get("ssl_check") == "1":
                     return Response(status_code=200)
                 try:
                     slash_slack_request = SlashSlackRequest(**request_form_data)
                 except ValidationError as e:
                     logger.error(e)
-                    raise HTTPException(
-                        status_code=422, detail="Validation of request body failed."
-                    )
+                    raise HTTPException(status_code=422, detail="Validation of request body failed.") from e
                 for fn in self.before_request_functions:
                     background_tasks.add_task(fn, slash_slack_request)
-                command, args, flags = _parse_command_text(
-                    slash_slack_request.text.strip()
-                )
+                command, args, flags = _parse_command_text(slash_slack_request.text)
                 if command.lower() == "help" or (command == "" and "help" in flags):
-                    return self._global_help(
-                        slash_slack_request, visible_in_channel="visible" in flags
-                    )
+                    return self._global_help(slash_slack_request, visible_in_channel="visible" in flags)
 
                 if command not in self.commands:
                     return _make_block_message(
@@ -137,9 +129,7 @@ class SlashSlack:
                 parsed_args = self.commands[command].parse_args(args)
                 if parsed_args is None:
                     return _make_block_message(
-                        _invalid_args(
-                            slash_slack_request=slash_slack_request, command=command
-                        ),
+                        _invalid_args(slash_slack_request=slash_slack_request, command=command),
                         visible_in_channel=False,
                     )
 
@@ -152,27 +142,24 @@ class SlashSlack:
                 )
 
                 return self.make_success_acknowledge_response(command)
+            except HTTPException:
+                raise
             except Exception as e:
                 logger.error(e)
-                return _make_block_message(
-                    self._unable_to_respond(), visible_in_channel=False
-                )
+                return _make_block_message(self._unable_to_respond(), visible_in_channel=False)
 
-    def make_success_acknowledge_response(self, command: str):
-        kwargs: dict = {"status_code": 200}
+    def make_success_acknowledge_response(self, command: str) -> Response:
+        kwargs: dict[str, Any] = {"status_code": 200}
         if self.acknowledge_response is not None:
             kwargs["content"] = self.acknowledge_response
-        if (
-            command in self.commands
-            and self.commands[command].acknowledge_response is not None
-        ):
+        if command in self.commands and self.commands[command].acknowledge_response is not None:
             kwargs["content"] = self.commands[command].acknowledge_response
 
         if "content" not in kwargs:
             return Response(status_code=201)
         return JSONResponse(**kwargs)
 
-    def get_fast_api(self):
+    def get_fast_api(self) -> FastAPI:
         """
         Get the underlying fast_api app which should be exported to be run by a wsgi worker (uvicorn).
         """
@@ -180,8 +167,8 @@ class SlashSlack:
 
     def add_before_request_function(
         self,
-        func: Callable[[SlashSlackRequest], Union[None, Coroutine[Any, Any, None]]],
-    ):
+        func: Callable[[SlashSlackRequest], None | Coroutine[Any, Any, None]],
+    ) -> None:
         """
         Register a function that will be called for every valid request.
 
@@ -193,10 +180,11 @@ class SlashSlack:
     def command(
         self,
         command: str,
-        help: Optional[str] = None,
-        summary: Optional[str] = None,
-        acknowledge_response: Union[None, str, dict] = None,
-    ):
+        help: str | None = None,
+        summary: str | None = None,
+        acknowledge_response: None | str | dict[str, Any] = None,
+        visible_in_channel: bool | None = False,
+    ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """
         Decorator for defining a command within a SlashSlack app.
 
@@ -207,11 +195,9 @@ class SlashSlack:
         /slash-slack command
         """
 
-        def decorator_command(func: Callable):
+        def decorator_command(func: Callable[..., Any]) -> Callable[..., Any]:
             if command in self.commands:
-                raise DuplicateCommandException(
-                    f"The command {command} has already been registered."
-                )
+                raise DuplicateCommandException(f"The command {command} has already been registered.")
             params, flags, request_arg = _parse_func_params(func)
             is_async = inspect.iscoroutinefunction(func)
             self.commands[command] = SlashSlackCommand(
@@ -224,24 +210,24 @@ class SlashSlack:
                 summary=summary,
                 is_async=is_async,
                 acknowledge_response=acknowledge_response,
+                visible_in_channel=visible_in_channel,
             )
             return func
 
         return decorator_command
 
-    def _global_help(
-        self, slash_slack_request: SlashSlackRequest, visible_in_channel: bool = False
-    ) -> dict:
+    def _global_help(self, slash_slack_request: SlashSlackRequest, visible_in_channel: bool = False) -> dict[str, Any]:
         """
         Generates the global help for this SlashSlack bot.
         """
         _GLOBAL_HELP = f"""
-`{slash_slack_request.command}` help.
-To view this message run `{slash_slack_request.command} help`
-> By default bot replies are only visible to the requestor. To make the reply visible to everyone in the channel use the `--visible` flag anywhere in your command.
-
+*Help:*
 > To view help for a specific command use the `--help` flag
-> EX: `{slash_slack_request.command} <command> --help`
+> example: `{slash_slack_request.command} <command> --help`
+
+> To make a reply visible in the channel use the `--visible` flag
+> example: `{slash_slack_request.command} <command> --visible`
+
 {self.description if self.description else ""}
 
 *Available Commands:*
@@ -249,9 +235,9 @@ To view this message run `{slash_slack_request.command} help`
         """.strip()
         return _make_block_message(_GLOBAL_HELP, visible_in_channel=visible_in_channel)
 
-    def _generate_command_signatures(self, slash_slack_request: SlashSlackRequest):
+    def _generate_command_signatures(self, slash_slack_request: SlashSlackRequest) -> str:
         signature_help_contents = []
-        for command_text, command in self.commands.items():
+        for _command_text, command in self.commands.items():
             signature_help_contents.append(
                 f"""
 {f"> {command.summary}" if command.summary else ""}
@@ -260,17 +246,23 @@ To view this message run `{slash_slack_request.command} help`
             )
         return "\n\n".join(signature_help_contents)
 
-    def _unable_to_respond(self):
+    def _unable_to_respond(self) -> str:
         return f"""
 I was unable to respond to your request due to an internal error. Please contact the bot administrator.
 {self.contact if self.contact is not None else ""}
     """.strip()
 
 
+# Some clients auto-convert leading "--" flags into an em-dash "—".
+_EM_DASH_FLAG_REGEXP = re.compile(r"""(?:^|(?<= ))—(?=\S)""")
 _FLAG_REGEXP = re.compile(r"""(?:^|(?<= ))--(?P<flag>\S+?)(?:$| )""")
 
 
-def _parse_command_text(text: str) -> Tuple[str, str, Set[str]]:
+def _parse_command_text(text: str | None) -> tuple[str, str, set[str]]:
+    if text is None:
+        return "help", "", set()
+    text = text.strip()
+    text = _EM_DASH_FLAG_REGEXP.sub("--", text)
     flags = set(_FLAG_REGEXP.findall(text))
     text = _FLAG_REGEXP.sub("", text).strip()
     split_text = text.split(" ")
@@ -279,12 +271,14 @@ def _parse_command_text(text: str) -> Tuple[str, str, Set[str]]:
     return command, args, flags
 
 
-def _parse_func_params(func: Callable):
+def _parse_func_params(
+    func: Callable[..., Any],
+) -> tuple[list[tuple[str, BaseArgType, int]], list[tuple[str, FlagType, int]], tuple[str, int] | None]:
     has_encountered_unknown_length_list = False
     sig = inspect.signature(func)
-    params: List[Tuple[str, BaseArgType, int]] = []
-    flags: List[Tuple[str, FlagType, int]] = []
-    request_arg: Optional[Tuple[str, int]] = None
+    params: list[tuple[str, BaseArgType, int]] = []
+    flags: list[tuple[str, FlagType, int]] = []
+    request_arg: tuple[str, int] | None = None
     for index, param in enumerate(sig.parameters.values()):
         name = param.name
         annotation = None if param.annotation is param.empty else param.annotation
@@ -304,7 +298,8 @@ def _parse_func_params(func: Callable):
 
         if has_encountered_unknown_length_list:
             raise ParamAfterUnknownLengthListException(
-                f"Function {func.__name__} has a ({type(default)}) param after an UnknownListType param. This is not allowed."
+                f"Function {func.__name__} has a ({type(default)}) param "
+                "after an UnknownListType param. This is not allowed."
             )
         if default is not None:
             if isinstance(default, BaseArgType):
@@ -345,18 +340,18 @@ def _parse_func_params(func: Callable):
 
 def _command_not_found(slack_slash_request: SlashSlackRequest) -> str:
     return f"""
-The command `{slack_slash_request.command} {slack_slash_request.text}` did not match any commands I know. Please try again.
+The command `{slack_slash_request.command} {slack_slash_request.text}` did not match any known commands.
 To view help run the command `{slack_slash_request.command} help`
     """.strip()
 
 
 def _invalid_args(slash_slack_request: SlashSlackRequest, command: str) -> str:
     return f"""
-The command run was unable to be parsed by the `{command}` input schema:
+The command run was unable to be processed:
 ```
 {slash_slack_request.command} {slash_slack_request.text}
 ```
-To view help for this command enter the command:
+To view help use the command:
 ```
 {slash_slack_request.command} {command} --help
 ```

@@ -1,7 +1,7 @@
-from typing import List, Optional, Union
+from typing import Any
 
 
-def _make_mrkdown_block(mrkdown: str):
+def _make_mrkdown_block(mrkdown: str) -> dict[str, Any]:
     """
     Wraps the mrkdown in a block kit block.
     """
@@ -14,7 +14,7 @@ def _make_mrkdown_block(mrkdown: str):
     }
 
 
-def _make_header_block(heading: str):
+def _make_header_block(heading: str) -> dict[str, Any]:
     """
     Wraps the heading in a block kit block.
     """
@@ -28,10 +28,10 @@ def _make_header_block(heading: str):
 
 
 def _make_block_message(
-    blocks: Union[None, str, dict, List[Union[str, dict]]],
-    header: Optional[str] = None,
+    blocks: Any,
+    header: str | None = None,
     visible_in_channel: bool = True,
-):
+) -> dict[str, Any]:
     """
     Generates slack block kit messages from a variety of input types.
 
@@ -45,19 +45,18 @@ def _make_block_message(
 
         dict -> add to top level response as is
     """
-    output_blocks: List[dict] = []
+    output_blocks: list[dict[str, Any]] = []
     if blocks is None or blocks == "":
         return {}
 
     if isinstance(blocks, dict):
         output_blocks = [blocks]
-
     elif isinstance(blocks, list):
-        formatted_blocks = []
+        formatted_blocks: list[dict[str, Any]] = []
         for block in blocks:
             if isinstance(block, str):
                 formatted_blocks.append(_make_mrkdown_block(block))
-            if isinstance(block, dict):
+            elif isinstance(block, dict):
                 formatted_blocks.append(block)
         output_blocks = formatted_blocks
     else:

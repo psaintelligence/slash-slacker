@@ -1,7 +1,4 @@
-from typing import List
-
 from slash_slack import Enum, Flag, Float, SlashSlack, String, UnknownLengthList
-from slash_slack.blocks import _make_block_message
 
 slash = SlashSlack(
     dev=True,
@@ -36,9 +33,7 @@ def test_fn(
 )
 def math_fn(
     x: float = Float(help="A number."),
-    symbol: str = Enum(
-        values={"*", "+", "-", "/"}, help="The arithmetic operation to use."
-    ),
+    symbol: str = Enum(values={"*", "+", "-", "/"}, help="The arithmetic operation to use."),
     y: float = Float(help="A number."),
 ):
     if symbol == "*":
@@ -57,8 +52,6 @@ def math_fn(
     help="EX: `avg 90 100 110.9`",
 )
 def unknown(
-    nums: List[float] = UnknownLengthList(
-        arg_type=Float(), help="The numbers to average."
-    ),
+    nums: list[float] = UnknownLengthList(arg_type=Float(), help="The numbers to average."),
 ):
     return f"The avg of the given numbers is {sum(nums) / len(nums)}"

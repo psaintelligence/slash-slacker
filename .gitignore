@@ -119,6 +119,10 @@ venv.bak/
 
 # mkdocs documentation
 /site
+docs/site/
+
+# Editor
+.idea/
 
 # mypy
 .mypy_cache/

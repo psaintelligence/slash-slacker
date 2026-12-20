@@ -1,38 +1,95 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/slash_slack/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/slash_slack"]
+
+[tool.uv]
+exclude-newer = "14 days ago"
+
 [project]
 name = "slash-slack"
-version = "0.2.3"
-authors = [
-  { name="Henry Jones", email="henryivesjones@gmail.com" },
-]
-description = "A python framework for slack slash bots."
+dynamic = ["version"]
+description = "A Python/FastAPI framework for building Slack slash-command bots."
 readme = "README.md"
-requires-python = ">=3.6"
-license = {text="GPL-3.0-or-later"}
+requires-python = ">=3.12"
+license = "GPL-3.0-or-later"
+authors = [{ name = "Henry Jones", email = "henryivesjones@gmail.com" }]
+maintainers = [{ name = "Nicholas de Jong", email = "ndejong@psaintelligence.com" }]
 classifiers = [
-  "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
-  "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.7",
-  "Programming Language :: Python :: 3.8",
-  "Programming Language :: Python :: 3.9",
-  "Programming Language :: Python :: 3.10",
-  "Programming Language :: Python :: 3.11",
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
 ]
-
 dependencies = [
-  "aiohttp",
-  "fastapi"
+    "aiohttp>=3.9.0",
+    "fastapi>=0.110.0",
 ]
-
 keywords = [
-  "slack",
-  "fastapi",
-  "bot",
-  "slash command"
+    "slack",
+    "fastapi",
+    "bot",
+    "slash command",
 ]
 
-[build-system]
-requires = ["setuptools>=61.0", "wheel"]
-build-backend = "setuptools.build_meta"
+[project.urls]
+Homepage = "https://github.com/psaintelligence/slash-slack"
+Repository = "https://github.com/psaintelligence/slash-slack"
+Documentation = "https://psaintelligence.github.io/slash-slack/"
+"Bug Tracker" = "https://github.com/psaintelligence/slash-slack/issues"
+Upstream = "https://github.com/henryivesjones/slash-slack"
 
 [project.scripts]
 mock-slack = "slash_slack.mock_slack:main"
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.20.0",
+    "httpx>=0.27.0",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.8.0",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "C4", "UP", "SIM"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["slash_slack"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = [
+    "slash_slack.Enum",
+    "slash_slack.Flag",
+    "slash_slack.Float",
+    "slash_slack.Int",
+    "slash_slack.String",
+    "slash_slack.UnknownLengthList",
+    "Enum",
+    "Flag",
+    "Float",
+    "Int",
+    "String",
+    "UnknownLengthList",
+]
+
+[tool.basedpyright]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+include = ["src/slash_slack", "tests"]
+exclude = ["**/node_modules", "**/__pycache__", "venv", ".venv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+asyncio_mode = "auto"
