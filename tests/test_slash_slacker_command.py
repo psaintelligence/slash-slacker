@@ -7,10 +7,11 @@ from unittest.mock import patch
 import aiohttp
 import pytest
 
-from slash_slacker import Flag, Float, Int, SlashSlackerRequest, String, UnknownLengthList
+from slash_slacker import Enum, Flag, Float, Int, Option, SlashSlackerRequest, String, UnknownLengthList
 from slash_slacker.slash_slacker_command import (
     DEFAULT_CALLBACK_TIMEOUT,
     SlashSlackerCommand,
+    _tokenize_args,
     is_valid_response_url,
 )
 
@@ -70,7 +71,10 @@ SLASH_SLACK_REQUEST = make_request()
 
 
 class _FakeResponse:
-    status = 200
+    def __init__(self, status: int = 200, body: str = "ok", headers: dict[str, str] | None = None):
+        self.status = status
+        self._body = body
+        self.headers = headers or {}
 
     async def __aenter__(self) -> "_FakeResponse":
         return self
@@ -79,7 +83,7 @@ class _FakeResponse:
         return None
 
     async def text(self) -> str:
-        return "ok"
+        return self._body
 
 
 class _FakeSession:
@@ -87,10 +91,18 @@ class _FakeSession:
         self,
         captured: list[tuple[str, dict[str, Any]]],
         timeout: aiohttp.ClientTimeout | None = None,
+        response: _FakeResponse | None = None,
+        responses: list[_FakeResponse | Exception] | None = None,
+        post_error: Exception | None = None,
     ):
         self._captured = captured
         self.timeout = timeout
         self.closed = False
+        self.allow_redirects_calls: list[bool] = []
+        self.attempts = 0
+        self._response = response or _FakeResponse()
+        self._responses = list(responses) if responses is not None else None
+        self._post_error = post_error
 
     async def __aenter__(self) -> "_FakeSession":
         return self
@@ -102,9 +114,19 @@ class _FakeSession:
     async def close(self) -> None:
         self.closed = True
 
-    def post(self, url: str, json: dict[str, Any]) -> _FakeResponse:
+    def post(self, url: str, json: dict[str, Any], allow_redirects: bool = True) -> _FakeResponse:
+        self.attempts += 1
+        self.allow_redirects_calls.append(allow_redirects)
+        if self._responses is not None:
+            outcome = self._responses.pop(0)
+            if isinstance(outcome, Exception):
+                raise outcome
+            self._captured.append((url, json))
+            return outcome
+        if self._post_error is not None:
+            raise self._post_error
         self._captured.append((url, json))
-        return _FakeResponse()
+        return self._response
 
 
 class TestSlashSlackerCommand:
@@ -190,7 +212,7 @@ class TestSlashSlackerCommand:
         )
         assert command.parse_args("test 1.0 abc") is None
 
-    def test_hydrate_func_args(self):
+    def test_bind_func_args(self):
         command = SlashSlackerCommand(
             command="test",
             func=b,
@@ -198,9 +220,10 @@ class TestSlashSlackerCommand:
             args_type=[("s", String(), 0), ("i", Int(), 1), ("f", Float(), 2)],
             request_arg=None,
         )
-        assert command._hydrate_func_args(["test", 123, 10.0], set(), SLASH_SLACK_REQUEST) == ["test", 123, 10.0]
+        bound = command._bind_func_args(["test", 123, 10.0], set(), SLASH_SLACK_REQUEST)
+        assert list(bound.args) == ["test", 123, 10.0]
 
-    def test_hydrate_func_args_flags(self):
+    def test_bind_func_args_flags(self):
         command = SlashSlackerCommand(
             command="test",
             func=g,
@@ -208,10 +231,10 @@ class TestSlashSlackerCommand:
             args_type=[("s", String(), 0), ("i", Int(), 2)],
             request_arg=None,
         )
-        assert command._hydrate_func_args(["test", 123], set(), SLASH_SLACK_REQUEST) == ["test", False, 123]
-        assert command._hydrate_func_args(["test", 123], {"fl"}, SLASH_SLACK_REQUEST) == ["test", True, 123]
+        assert list(command._bind_func_args(["test", 123], set(), SLASH_SLACK_REQUEST).args) == ["test", False, 123]
+        assert list(command._bind_func_args(["test", 123], {"fl"}, SLASH_SLACK_REQUEST).args) == ["test", True, 123]
 
-    def test_hydrate_func_args_request_arg(self):
+    def test_bind_func_args_request_arg(self):
         command = SlashSlackerCommand(
             command="test",
             func=f,
@@ -219,7 +242,10 @@ class TestSlashSlackerCommand:
             args_type=[("s", String(), 0)],
             request_arg=("slash_slacker_request", 1),
         )
-        assert command._hydrate_func_args(["test"], set(), SLASH_SLACK_REQUEST) == ["test", SLASH_SLACK_REQUEST]
+        assert list(command._bind_func_args(["test"], set(), SLASH_SLACK_REQUEST).args) == [
+            "test",
+            SLASH_SLACK_REQUEST,
+        ]
 
     async def test_execute_visibility_precedence(self):
         captured: list[tuple[str, dict[str, Any]]] = []
@@ -480,7 +506,7 @@ class TestSlashSlackerCommand:
             args_type=[("name", String(), 0), ("count", Int(), 1)],
             request_arg=None,
         )
-        assert cmd._hydrate_func_args(["alice", 3], {"loud"}, SLASH_SLACK_REQUEST) == ["alice", 3, True]
+        assert list(cmd._bind_func_args(["alice", 3], {"loud"}, SLASH_SLACK_REQUEST).args) == ["alice", 3, True]
         with patch(
             "slash_slacker.slash_slacker_command.aiohttp.ClientSession",
             side_effect=lambda *_a, **_kw: _FakeSession(captured),
@@ -503,7 +529,186 @@ class TestSlashSlackerCommand:
         await cmd.execute([], set(), set(), SLASH_SLACK_REQUEST)
         await cmd.execute([], set(), set(), SLASH_SLACK_REQUEST)
         assert len(captured) == 2
+        assert shared_session.allow_redirects_calls == [False, False]
         assert shared_session.closed is False
+
+    def test_parse_args_splits_tabs_and_newlines(self):
+        command = SlashSlackerCommand(
+            command="test",
+            func=b,
+            flags=[],
+            args_type=[("s", String(), 0), ("i", Int(), 1), ("f", Float(), 2)],
+            request_arg=None,
+        )
+        assert command.parse_args("word\t42\n3.5") == ["word", 42, 3.5]
+
+    async def test_execute_positional_only_and_keyword_only_params(self):
+        captured: list[tuple[str, dict[str, Any]]] = []
+        shared_session = _FakeSession(captured, timeout=DEFAULT_CALLBACK_TIMEOUT)
+
+        def handler(prefix: str, /, count: int, *, upper: bool = Flag()) -> str:
+            text = f"{prefix}:{count}"
+            return text.upper() if upper else text
+
+        cmd = SlashSlackerCommand(
+            command="mixed",
+            func=handler,
+            flags=[("upper", Flag(), 2)],
+            args_type=[("prefix", String(), 0), ("count", Int(), 1)],
+            request_arg=None,
+            http_session_provider=lambda: shared_session,  # type: ignore[arg-type, return-value]
+        )
+        await cmd.execute(["hi", 2], {"upper"}, set(), SLASH_SLACK_REQUEST)
+        assert captured[-1][1]["blocks"][0]["text"]["text"] == "HI:2"
+        assert shared_session.allow_redirects_calls == [False]
+
+    async def test_post_callback_logs_non_200_and_exceptions(self, caplog: pytest.LogCaptureFixture):
+        captured: list[tuple[str, dict[str, Any]]] = []
+        err_session = _FakeSession(captured, response=_FakeResponse(status=500, body="server boom"))
+        cmd = SlashSlackerCommand(
+            command="cb_err",
+            func=lambda: "hi",
+            flags=[],
+            args_type=[],
+            request_arg=None,
+            http_session_provider=lambda: err_session,  # type: ignore[arg-type, return-value]
+            callback_max_retries=0,
+        )
+        with caplog.at_level("ERROR", logger="slash_slacker"):
+            await cmd._post_callback(SLASH_SLACK_REQUEST.response_url, {"text": "hi"})
+        assert "500" in caplog.text
+        assert "server boom" in caplog.text
+
+        exc_session = _FakeSession(captured, post_error=aiohttp.ClientError("network down"))
+        cmd_exc = SlashSlackerCommand(
+            command="cb_exc",
+            func=lambda: "hi",
+            flags=[],
+            args_type=[],
+            request_arg=None,
+            http_session_provider=lambda: exc_session,  # type: ignore[arg-type, return-value]
+            callback_max_retries=0,
+        )
+        with caplog.at_level("ERROR", logger="slash_slacker"):
+            await cmd_exc._post_callback(SLASH_SLACK_REQUEST.response_url, {"text": "hi"})
+        assert "Failed to send callback response for command 'cb_exc'" in caplog.text
+
+    async def test_post_callback_retries_429_503_and_client_error_but_not_400(self):
+        captured: list[tuple[str, dict[str, Any]]] = []
+        session = _FakeSession(
+            captured,
+            responses=[
+                _FakeResponse(status=429, body="rate limited", headers={"Retry-After": "0"}),
+                _FakeResponse(status=503, body="unavailable"),
+                aiohttp.ClientError("temporary reset"),
+                _FakeResponse(status=200, body="ok"),
+            ],
+        )
+        cmd = SlashSlackerCommand(
+            command="retry_ok",
+            func=lambda: "hi",
+            flags=[],
+            args_type=[],
+            request_arg=None,
+            http_session_provider=lambda: session,  # type: ignore[arg-type, return-value]
+            callback_max_retries=3,
+            callback_retry_backoff=0.0,
+        )
+        await cmd._post_callback(SLASH_SLACK_REQUEST.response_url, {"text": "hi"})
+        assert session.attempts == 4
+
+        bad_req_session = _FakeSession(captured, responses=[_FakeResponse(status=400, body="bad payload")])
+        cmd_400 = SlashSlackerCommand(
+            command="no_retry",
+            func=lambda: "hi",
+            flags=[],
+            args_type=[],
+            request_arg=None,
+            http_session_provider=lambda: bad_req_session,  # type: ignore[arg-type, return-value]
+            callback_max_retries=2,
+            callback_retry_backoff=0.0,
+        )
+        await cmd_400._post_callback(SLASH_SLACK_REQUEST.response_url, {"text": "hi"})
+        assert bad_req_session.attempts == 1
+
+    def test_tokenize_args_quote_aware_and_fallback(self):
+        assert _tokenize_args('alice "deploy complete"') == ["alice", "deploy complete"]
+        assert _tokenize_args("'single word' next") == ["single word", "next"]
+        assert _tokenize_args(r'"say \"hi\"" end') == ['say "hi"', "end"]
+        assert _tokenize_args("don't break apostrophes") == ["don't", "break", "apostrophes"]
+        assert _tokenize_args('unclosed "quote here') == ["unclosed", '"quote', "here"]
+        assert _tokenize_args('a "b c"', quote_aware=False) == ["a", '"b', 'c"']
+
+    def test_parse_args_detailed_actionable_errors_and_defaults(self):
+        def fn(
+            target: str,
+            count: int = Int(minimum=1, default=3),
+            env: str = Enum(values={"dev", "prod"}, default="dev"),
+            limit: int = Option(arg_type=Int(minimum=1), default=10),
+        ):
+            return f"{target}:{count}:{env}:{limit}"
+
+        cmd = SlashSlackerCommand(
+            command="deploy",
+            func=fn,
+            flags=[],
+            options=[("limit", Option(arg_type=Int(minimum=1), default=10), 3)],
+            args_type=[
+                ("target", String(), 0),
+                ("count", Int(minimum=1, default=3), 1),
+                ("env", Enum(values={"dev", "prod"}, default="dev"), 2),
+            ],
+            request_arg=None,
+        )
+        res_ok = cmd.parse_args_detailed("app")
+        assert res_ok.args == ["app", 3, "dev"]
+        assert res_ok.options == {"limit": 10}
+        assert res_ok.error is None
+
+        res_missing = cmd.parse_args_detailed("")
+        assert res_missing.args is None
+        assert res_missing.error is not None and "Missing required argument 'target'" in res_missing.error
+
+        res_bad_int = cmd.parse_args_detailed("app 0")
+        assert res_bad_int.args is None
+        assert res_bad_int.error is not None and "argument 'count'" in res_bad_int.error
+
+        res_bad_enum = cmd.parse_args_detailed("app 2 staging")
+        assert res_bad_enum.args is None
+        assert res_bad_enum.error is not None and "dev|prod" in res_bad_enum.error
+
+        res_too_many = cmd.parse_args_detailed("app 2 prod extra")
+        assert res_too_many.args is None
+        assert res_too_many.error is not None and "Too many arguments" in res_too_many.error
+
+        res_bad_opt = cmd.parse_args_detailed("app", raw_options={"limit": "nope"})
+        assert res_bad_opt.args is None
+        assert res_bad_opt.error is not None and "option '--limit'" in res_bad_opt.error
+
+    def test_help_renders_summary_help_params_and_flags(self):
+        cmd = SlashSlackerCommand(
+            command="echo",
+            func=c,
+            flags=[("fl", Flag(help="Toggle flag"), 1)],
+            options=[("fmt", Option(default="plain", help="Output format"), 2)],
+            args_type=[("s", String(help="Input text"), 0)],
+            request_arg=None,
+            summary="Echo command",
+            help="Echoes text back.",
+            aliases=("say", "repeat"),
+        )
+        msg = cmd._help(SLASH_SLACK_REQUEST, visible_in_channel=False)
+        text = msg["blocks"][0]["text"]["text"]
+        assert "*Echo command*" in text
+        assert "Echoes text back." in text
+        assert "Aliases: `say`, `repeat`" in text
+        assert "Input text" in text
+        assert "Options:" in text
+        assert "--fmt" in text
+        assert "Output format" in text
+        assert "--fl" in text
+        assert "Toggle flag" in text
+        assert msg["response_type"] == "ephemeral"
 
 
 class TestResponseUrlValidation:
@@ -532,10 +737,30 @@ class TestResponseUrlValidation:
             "http://169.254.169.254/latest/meta-data/",
             "http://localhost:9863",
             "https://example.invalid/callback",
+            "https://hooks.slack.com/commands/T123\r\nX-Injected: 1",
+            " https://hooks.slack.com/commands/T123",
         ],
     )
     def test_disallowed_urls_in_prod(self, url: str):
         assert is_valid_response_url(url, dev=False) is False
+
+    def test_custom_allowed_response_hosts(self):
+        assert (
+            is_valid_response_url(
+                "https://hooks.slack-gov.com/commands/T123/456/abc",
+                dev=False,
+                allowed_hosts={"hooks.slack-gov.com"},
+            )
+            is True
+        )
+        assert (
+            is_valid_response_url(
+                "https://hooks.slack.com/commands/T123/456/abc",
+                dev=False,
+                allowed_hosts={"hooks.slack-gov.com"},
+            )
+            is False
+        )
 
     def test_dev_allows_localhost_and_http(self):
         assert is_valid_response_url("http://localhost:9863", dev=True) is True

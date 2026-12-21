@@ -12,6 +12,14 @@ Get input parsing and validation, command routing, async responses, auto-generat
 
 Documentation: **[https://psaintelligence.github.io/slash-slacker/](https://psaintelligence.github.io/slash-slacker/)**
 
+## Installation
+
+```bash
+pip install slash-slacker
+# or with uv:
+uv add slash-slacker
+```
+
 `slash-slacker` is a web server with a single endpoint (by default `/slash_slacker`). In order to connect the Slack Slash command with the `slash-slacker` server, the server must be publicly accessible and configured with Slack. See the [Slack slash command documentation](https://api.slack.com/interactivity/slash-commands).
 
 ```python
@@ -38,6 +46,8 @@ def math_fn(
     if symbol == "-":
         return x - y
     if symbol == "/":
+        if y == 0:
+            return "Cannot divide by zero."
         return x / y
 ```
 
@@ -57,13 +67,17 @@ Slack requires the slash-command webhook to respond within 3 seconds. `slash-sla
 
 A global default can be set via `acknowledge_response` on `SlashSlacker`, or per command via `@slash.command(..., acknowledge_response=...)`. Values are passed to `blocks._make_block_message` and can be a `str`, `dict` block, `list[str]`, or `list[dict]`. See [`docs/examples/example.py`](docs/examples/example.py) for an example.
 
-### Input Arg / Flag parsing
+### Input Arg / Flag / Option parsing
 
-`slash-slacker` parses command input into pre-defined arguments and flags. Leading em-dash flags (`—help`, `—visible`) created by client auto-formatting are normalized to `--` automatically without altering spaced prose em-dashes (`foo — bar`).
+`slash-slacker` parses command input into pre-defined arguments, optional defaults, key-value options (`--limit 10` / `--tag="ops team"`), and boolean flags, with quote-aware tokenization and actionable per-argument parse errors. Leading em-dash flags (`—help`, `—visible`) created by client auto-formatting are normalized to `--` automatically without altering spaced prose em-dashes (`foo — bar`).
+
+### Guards & Allowlists
+
+Restrict access *before* acknowledgement or command execution using `allowed_team_ids`, `allowed_channel_ids`, `allowed_user_ids`, or custom sync/async `@slash.add_guard` functions (fail-closed on exceptions).
 
 ### Auto-generated help
 
-Help dialogs are auto-generated from your commands, arguments, and flags:
+Help dialogs are auto-generated from your commands, aliases, arguments, defaults, options, and flags:
 
 - Global help: `/slash-slacker`, `/slash-slacker help`, or `/slash-slacker --help`
 - Command help: `/slash-slacker <command> --help`
@@ -85,7 +99,7 @@ Access the incoming `SlashSlackerRequest` either by:
 
 ### Response formatting
 
-Strings are automatically wrapped in Slack Block Kit `mrkdwn` sections.
+Strings are automatically wrapped in Slack Block Kit `mrkdwn` sections (split at Slack's 3,000-character limit and capped at 50 blocks) with automatic top-level `text` fallbacks for notifications and accessibility. Full `{"blocks": [...]}` message dicts pass through without double-wrapping.
 
 ## Deployment
 
@@ -118,14 +132,16 @@ MSG: echo test
 
 Command inputs are inferred from the decorated function's parameters:
 
-### Flags
+### Flags & Options
 
-Boolean options that may appear anywhere in the command text (`--flag` or `—flag`). Global flags are `--visible` and `--help`.
+- **`Flag()`** — boolean options that may appear anywhere in the command text (`--flag` or `—flag`). Global flags are `--visible` and `--help`.
+- **`Option(arg_type=..., default=...)`** — typed key-value options parsed from `--name value` or `--name=value` (supports quoted values).
 
 ### Args
 
-- **`String()`** — when the only non-flag parameter is `String()`, it receives the entire remaining command text.
-- **`UnknownLengthList(arg_type=...)`** — collects remaining space-delimited arguments into a typed list (must be the last non-flag parameter).
+- **`String(default=...)`** — when the only non-flag parameter is `String()`, it receives the entire remaining command text.
+- **`Int(default=...)` / `Float(default=...)` / `Enum(..., default=...)`** — validated positional arguments (optional when `default=` or a Python builtin default is supplied).
+- **`UnknownLengthList(arg_type=..., default=...)`** — collects remaining space-delimited arguments into a typed list (must be the last non-flag parameter).
 - **`SlashSlackerRequest`** — injects the full request payload.
 
 ## Screenshots
@@ -155,6 +171,7 @@ make setup       # Create isolated venv and sync dev dependencies
 make lint        # Run ruff check and ruff format --check
 make typecheck   # Run basedpyright
 make test        # Run offline pytest suite
+make test-cov    # Run offline pytest suite with coverage
 make build       # Build sdist and wheel
 make smoke-wheel # Smoke-test built wheel in temp venv
 make docs-build  # Build Zensical site (--clean --strict)

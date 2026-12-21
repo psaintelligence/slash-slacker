@@ -15,7 +15,9 @@ When a Slack slash command is executed, Slack sends a `POST` request with the co
 Create a new project directory containing `main.py`, then install `slash-slacker` (`>=0.3.0`):
 
 ```bash
-pip install "slash-slacker @ git+https://github.com/psaintelligence/slash-slacker.git@main"
+pip install slash-slacker
+# or with uv:
+uv add slash-slacker
 ```
 
 Every `slash-slacker` app needs two lines: instantiating `SlashSlacker` and exposing the underlying `FastAPI` app for your ASGI server (e.g., `uvicorn`). For local development, pass `dev=True` to disable Slack request signature verification:

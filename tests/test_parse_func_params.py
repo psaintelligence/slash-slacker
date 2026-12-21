@@ -219,3 +219,15 @@ class TestParseFuncParams:
         assert flags[0][0] == "f"
         assert isinstance(flags[0][1], FlagType)
         assert request_arg is None
+
+    def test_variadic_args_rejected(self):
+        def t_args(*args: str):
+            pass
+
+        def t_kwargs(**kwargs: str):
+            pass
+
+        with pytest.raises(InvalidAnnotationException, match="variadic"):
+            _parse_func_params(t_args)
+        with pytest.raises(InvalidAnnotationException, match="variadic"):
+            _parse_func_params(t_kwargs)

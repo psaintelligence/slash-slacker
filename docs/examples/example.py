@@ -43,6 +43,8 @@ def math_fn(
     if symbol == "-":
         return x - y
     if symbol == "/":
+        if y == 0:
+            return "Cannot divide by zero."
         return x / y
 
 

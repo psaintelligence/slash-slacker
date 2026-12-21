@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class SlashSlackerRequest(BaseModel):
@@ -6,7 +6,7 @@ class SlashSlackerRequest(BaseModel):
     The parsed request from the slash command.
     """
 
-    token: str
+    token: str = Field(repr=False)
     team_id: str
     team_domain: str
     enterprise_id: str | None = None

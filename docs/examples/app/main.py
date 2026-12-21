@@ -125,7 +125,7 @@ def _generate_day_forecast(
 > *{date}*
 > :sunrise: {sunrise_time} :city_sunset: {sunset_time}
 > Temp/Real-feel :arrow_up_small: {round(temp_max)}/{round(real_feel_max)}C :arrow_down_small: {round(temp_min)}/{round(real_feel_min)}C
-> Precipitation: {round(precipitation_probability )}% | :rain_cloud: {round(rain + shower, 2)}mm :snow_cloud: {round(snowfall, 1)}cm
+> Precipitation: {round(precipitation_probability)}% | :rain_cloud: {round(rain + shower, 2)}mm :snow_cloud: {round(snowfall, 1)}cm
     """.strip()
 
 

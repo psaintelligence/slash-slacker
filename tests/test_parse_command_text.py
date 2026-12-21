@@ -113,3 +113,10 @@ class TestParseCommandText:
         assert command == "echo"
         assert args == "hello — world"
         assert flags == set()
+
+    def test_tabs_and_newlines_around_command_and_flags(self):
+        assert _parse_command_text("echo\nhello") == ("echo", "hello", set())
+        assert _parse_command_text("echo line1\nline2") == ("echo", "line1\nline2", set())
+        assert _parse_command_text("cmd arg\n--flag") == ("cmd", "arg", {"flag"})
+        assert _parse_command_text("cmd --flag1\t--flag2 arg") == ("cmd", "arg", {"flag1", "flag2"})
+        assert _parse_command_text("--") == ("--", "", set())

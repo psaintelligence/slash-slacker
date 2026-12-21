@@ -10,6 +10,14 @@ A Python/FastAPI framework for building Slack slash-command bots — maintained 
 
 Get input parsing and validation, command routing, async responses, auto-generated help dialogs, 3-tier response visibility controls, async-safe request context access, and Slack Block Kit message formatting out of the box.
 
+## Installation
+
+```bash
+pip install slash-slacker
+# or with uv:
+uv add slash-slacker
+```
+
 ## Quickstart
 
 ```python
@@ -34,18 +42,22 @@ def math_fn(
     if symbol == "-":
         return x - y
     if symbol == "/":
+        if y == 0:
+            return "Cannot divide by zero."
         return x / y
 ```
 
 ## Key Features
 
-- **Webhook signature verification** — validates incoming requests against your Slack signing secret (bypass with `dev=True` locally).
-- **Async command execution** — immediately responds within Slack's 3-second timeout (`201` when no acknowledge payload is set, or `200` with custom `acknowledge_response`) and posts the command result asynchronously to `response_url`.
-- **Arg & flag parsing** — declarative types and validation on command handler parameters, including normalization of client-converted em-dash flags (`—help`, `—visible`).
-- **Auto-generated help** — `/slash-slacker`, `/slash-slacker help`, and `/slash-slacker <command> --help`.
+- **Webhook signature verification** — validates incoming requests against your Slack signing secret (with optional replay-nonce protection via `reject_replays=True`; bypass with `dev=True` locally).
+- **Pre-execution guards & allowlists** — restrict access by team, channel, user, or custom sync/async `@slash.add_guard` hooks before acknowledgement or command execution.
+- **Async command execution & retries** — responds within Slack's 3-second timeout (`201` when no acknowledge payload is set, or `200` with custom `acknowledge_response`), caps concurrency with `max_concurrency`, and posts callbacks with `Retry-After` / backoff retries.
+- **Args, defaults, options & flags** — declarative types, optional defaults, key-value `Option()` flags (`--limit 10` / `--tag=ops`), quote-aware tokenization, actionable per-argument parse errors, and em-dash normalization (`—help`, `—visible`).
+- **Auto-generated help & aliases** — `/slash-slacker`, `/slash-slacker help`, and `/slash-slacker <command> --help`, with command `aliases` and optional `case_insensitive` routing.
 - **3-tier response visibility** — ephemeral by default, overridden by `--visible`, command-level `visible_in_channel=True`, or returning `(message, bool)` from a handler.
+- **FastAPI composability** — expose `get_fast_api()` directly or mount `get_router()` with `slash.lifespan` and an optional `health_path`.
 - **Request context access** — inject `SlashSlackerRequest` as a handler parameter or read `slash.commands[name].slack_request` (backed by `ContextVar` for concurrent async safety).
-- **Block Kit formatting** — automatically converts string responses into Slack `mrkdwn` blocks.
+- **Block Kit formatting** — splits long `mrkdwn` strings at Slack's 3,000-character limit, enforces the 50-block cap, passes through `{"blocks": [...]}` dicts, and adds `text` notification fallbacks.
 
 ## Complete Example
 
@@ -97,6 +109,8 @@ def math_fn(
     if symbol == "-":
         return x - y
     if symbol == "/":
+        if y == 0:
+            return "Cannot divide by zero."
         return x / y
 
 

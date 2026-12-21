@@ -1,5 +1,5 @@
 SHELL := /usr/bin/env bash
-.PHONY: help setup sync test test-verbose lint format lint-fix typecheck build smoke-wheel clean docs-sync docs-build docs-serve
+.PHONY: help setup sync test test-verbose test-cov lint format lint-fix typecheck build smoke-wheel clean docs-sync docs-build docs-serve
 .DEFAULT_GOAL := help
 
 PROJECT := slash-slacker
@@ -20,6 +20,7 @@ help:
 	@echo "  make typecheck   - Run basedpyright"
 	@echo "  make test        - Run offline pytest suite"
 	@echo "  make test-verbose - Run offline pytest suite (verbose)"
+	@echo "  make test-cov    - Run offline pytest suite with coverage"
 	@echo "  make build       - Build sdist and wheel"
 	@echo "  make smoke-wheel - Install built wheel into temp venv and verify imports"
 	@echo "  make docs-sync   - Sync documentation dependencies"
@@ -53,6 +54,9 @@ test:
 
 test-verbose:
 	$(UV) run --group dev pytest -v
+
+test-cov:
+	$(UV) run --group dev pytest --cov=slash_slacker --cov-report=term-missing
 
 build:
 	$(UV) build
