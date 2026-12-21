@@ -12,7 +12,7 @@ When a Slack slash command is executed, Slack sends a `POST` request with the co
 
 ## 1. Echo Command
 
-Create a new project directory containing `main.py`, then install the PSA Intelligence fork of `slash-slacker` (`>=0.3.0`):
+Create a new project directory containing `main.py`, then install `slash-slacker` (`>=0.3.0`):
 
 ```bash
 pip install "slash-slacker @ git+https://github.com/psaintelligence/slash-slacker.git@main"

@@ -1,4 +1,4 @@
-# PSA Intelligence Slash Slacker
+# Slash Slacker
 
 [![PyPI](https://img.shields.io/pypi/v/slash-slacker.svg)](https://pypi.org/project/slash-slacker/)
 [![Python](https://img.shields.io/pypi/pyversions/slash-slacker.svg)](https://pypi.org/project/slash-slacker/)
@@ -6,7 +6,7 @@
 [![Docs](https://github.com/psaintelligence/slash-slacker/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/psaintelligence/slash-slacker/actions/workflows/docs.yml)
 [![License](https://img.shields.io/github/license/psaintelligence/slash-slacker.svg)](https://github.com/psaintelligence/slash-slacker/blob/main/LICENSE)
 
-A Python/FastAPI framework for building Slack slash-command bots — maintained by **[PSA Intelligence](https://github.com/psaintelligence)** as a fork of [`henryivesjones/slash-slack`](https://github.com/henryivesjones/slash-slack).
+A Python/FastAPI framework for building Slack slash-command bots — maintained by **[PSA Intelligence Pte Ltd](https://www.psaintelligence.com)** as a fork of [`henryivesjones/slash-slack`](https://github.com/henryivesjones/slash-slack).
 
 Get input parsing and validation, command routing, async responses, auto-generated help dialogs, 3-tier response visibility, async-safe request context access, and Slack Block Kit message formatting out of the box.
 
@@ -162,4 +162,4 @@ make docs-build  # Build Zensical site (--clean --strict)
 
 ## License
 
-Licensed under the **GPL-3.0-or-later** license — see [`LICENSE`](LICENSE). Originally authored by Henry Jones ([`henryivesjones/slash-slack`](https://github.com/henryivesjones/slash-slack)) and maintained as a fork by [PSA Intelligence](https://github.com/psaintelligence).
+Licensed under the **GPL-3.0-or-later** license — see [`LICENSE`](LICENSE). Originally authored by Henry Jones ([`henryivesjones/slash-slack`](https://github.com/henryivesjones/slash-slack)) and maintained as a fork by **[PSA Intelligence Pte Ltd](https://www.psaintelligence.com)**.
