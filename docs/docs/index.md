@@ -1,5 +1,11 @@
 # Slash Slacker
 
+[![PyPI](https://img.shields.io/pypi/v/slash-slacker.svg)](https://pypi.org/project/slash-slacker/)
+[![Python](https://img.shields.io/pypi/pyversions/slash-slacker.svg)](https://pypi.org/project/slash-slacker/)
+[![Tests](https://github.com/psaintelligence/slash-slacker/actions/workflows/project-tests.yml/badge.svg?branch=main)](https://github.com/psaintelligence/slash-slacker/actions/workflows/project-tests.yml)
+[![Docs](https://github.com/psaintelligence/slash-slacker/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/psaintelligence/slash-slacker/actions/workflows/docs.yml)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green.svg)](https://github.com/psaintelligence/slash-slacker/blob/main/LICENSE)
+
 A Python/FastAPI framework for building Slack slash-command bots — maintained as a fork of [`henryivesjones/slash-slack`](https://github.com/henryivesjones/slash-slack) by **[PSA Intelligence Pte Ltd](https://www.psaintelligence.com)**.
 
 Get input parsing and validation, command routing, async responses, auto-generated help dialogs, 3-tier response visibility controls, async-safe request context access, and Slack Block Kit message formatting out of the box.
