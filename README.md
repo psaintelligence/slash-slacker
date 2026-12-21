@@ -1,10 +1,10 @@
 # PSA Intelligence Slash Slacker
 
 [![PyPI](https://img.shields.io/pypi/v/slash-slacker.svg)](https://pypi.org/project/slash-slacker/)
-[![Project Tests](https://github.com/psaintelligence/slash-slacker/actions/workflows/project-tests.yml/badge.svg?branch=main)](https://github.com/psaintelligence/slash-slacker/actions/workflows/project-tests.yml)
+[![Python](https://img.shields.io/pypi/pyversions/slash-slacker.svg)](https://pypi.org/project/slash-slacker/)
+[![Tests](https://github.com/psaintelligence/slash-slacker/actions/workflows/project-tests.yml/badge.svg?branch=main)](https://github.com/psaintelligence/slash-slacker/actions/workflows/project-tests.yml)
 [![Docs](https://github.com/psaintelligence/slash-slacker/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/psaintelligence/slash-slacker/actions/workflows/docs.yml)
-![Python](https://img.shields.io/badge/python-%3E%3D3.12-blue)
-![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
+[![License](https://img.shields.io/github/license/psaintelligence/slash-slacker.svg)](https://github.com/psaintelligence/slash-slacker/blob/main/LICENSE)
 
 A Python/FastAPI framework for building Slack slash-command bots — maintained by **[PSA Intelligence](https://github.com/psaintelligence)** as a fork of [`henryivesjones/slash-slack`](https://github.com/henryivesjones/slash-slack).
 
