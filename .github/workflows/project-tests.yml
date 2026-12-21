@@ -3,7 +3,6 @@ name: project-tests
 on:
   push:
     branches: ["main"]
-    tags: ["v*"]
   pull_request:
     branches: ["main"]
   workflow_call:
@@ -11,58 +10,13 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: project-tests-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-env:
-  UV_PROJECT_ENVIRONMENT: /home/runner/.local/venvs/slash-slacker
-  UV_CACHE_DIR: /tmp/.uv-cache-slash-slacker
-  UV_LINK_MODE: copy
-
 jobs:
-  project-tests:
-    name: "test (Python ${{ matrix.python-version }})"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  tests:
+    uses: psaintelligence/github-workflows-public/.github/workflows/python-test.yml@d7eb5e4656e00aab25d691b7aa3e2148ba8c4b0b # v1.3.0
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.12", "3.13", "3.14"]
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-
-      - name: Sync dependencies
-        run: uv sync --locked --group dev
-
-      - name: Lint and format check
-        run: make lint
-
-      - name: Typecheck
-        run: make typecheck
-
-      - name: Test
-        run: make test-cov
-
-      - name: Build wheel and sdist
-        run: make build
-
-      - name: Smoke-test the wheel
-        run: make smoke-wheel
+    with:
+      python_versions: '["3.12", "3.13", "3.14"]'
+      coverage_package: slash_slacker
+      cross_platform: false
+      smoke_command: "import slash_slacker; from slash_slacker import SlashSlacker, SlashSlackerRequest; assert slash_slacker.__version__; print('smoke-wheel ok:', slash_slacker.__version__)"
