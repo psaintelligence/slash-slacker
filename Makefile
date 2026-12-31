@@ -61,7 +61,7 @@ test-cov:
 build:
 	$(UV) build
 
-smoke-wheel:
+smoke-wheel: build
 	@set -euo pipefail; \
 	smoke_venv=$$(mktemp -d /tmp/slash-slacker-smoke-venv.XXXXXX); \
 	trap 'rm -rf "$$smoke_venv"' EXIT; \
@@ -80,5 +80,5 @@ docs-serve:
 	cd docs && $(DOCS_UV) run zensical serve
 
 clean:
-	rm -rf dist build *.egg-info src/*.egg-info .pytest_cache .ruff_cache htmlcov .coverage
+	rm -rf dist build *.egg-info src/*.egg-info .pytest_cache .ruff_cache htmlcov .coverage docs/site docs/.cache
 	find src tests -type d -name __pycache__ -prune -exec rm -rf {} +

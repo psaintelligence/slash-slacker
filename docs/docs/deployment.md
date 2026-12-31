@@ -38,7 +38,7 @@ uvicorn main:app --port 9002 --reload
 | `allowed_team_ids` | `None` | Optional allowlist of Slack `team_id` values checked before execution. |
 | `allowed_channel_ids` | `None` | Optional allowlist of Slack `channel_id` values checked before execution. |
 | `allowed_user_ids` | `None` | Optional allowlist of Slack `user_id` values checked before execution. |
-| `allowed_response_hosts` | `{"hooks.slack.com"}` | Allowed HTTPS callback hostnames when `dev=False` (e.g., `{"hooks.slack-gov.com"}` for GovSlack). |
+| `allowed_response_hosts` | `None` *(defaults to `{"hooks.slack.com"}`)* | Allowed HTTPS callback hostnames when `dev=False` (e.g., `{"hooks.slack-gov.com"}` for GovSlack). |
 | `reject_replays` | `False` | Enable bounded in-memory replay-nonce rejection of duplicate `(timestamp, signature)` pairs within the 5-minute window. |
 | `case_insensitive` | `False` | Match command names and aliases case-insensitively. |
 | `quote_aware` | `True` | Parse matching single/double-quoted tokens as single arguments (falls back to whitespace split on unclosed quotes). |

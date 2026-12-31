@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2027-01-01
+
+### Fixed
+- Fixed unclosed-quote escape slice index in `_read_option_value` and prevented `--opt= <next_arg>` from consuming the following positional argument as the option value.
+- Handled `TimeoutError` and non-dict JSON receipts gracefully in `mock-slack` `_send_message`.
+- Widened `acknowledge_response` type annotations to accept `list[Any]` (matching runtime and docs) and fixed parameter-validation diagnostic messages.
+- Made `Makefile` `smoke-wheel` depend on `build`, added `concurrency:` groups to CI workflows, and updated tutorial/deployment/license docs.
+
 ## [0.4.0] - 2026-12-21
 
 ### Added

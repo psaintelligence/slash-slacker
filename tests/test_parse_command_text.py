@@ -120,3 +120,24 @@ class TestParseCommandText:
         assert _parse_command_text("cmd arg\n--flag") == ("cmd", "arg", {"flag"})
         assert _parse_command_text("cmd --flag1\t--flag2 arg") == ("cmd", "arg", {"flag1", "flag2"})
         assert _parse_command_text("--") == ("--", "", set())
+
+    def test_option_equals_whitespace_does_not_steal_next_arg(self):
+        from slash_slacker.slash_slacker import _parse_command_invocation
+
+        _cmd, _args, _flags, _opts, err = _parse_command_invocation(
+            "greet --limit= bob",
+            value_options=("limit",),
+        )
+        assert err == "Option '--limit' requires a value."
+
+    def test_unclosed_quoted_option_with_escapes_falls_back_cleanly(self):
+        from slash_slacker.slash_slacker import _parse_command_invocation
+
+        cmd, args, _flags, opts, err = _parse_command_invocation(
+            'greet --tag "foo\\"bar baz',
+            value_options=("tag",),
+        )
+        assert err is None
+        assert cmd == "greet"
+        assert opts["tag"] == '"foo\\"bar'
+        assert args == "baz"

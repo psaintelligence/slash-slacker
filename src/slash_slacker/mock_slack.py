@@ -138,8 +138,11 @@ async def _send_message(
             if not raw:
                 return
             receipt_content = json.loads(raw.decode("utf-8"))
-            _display_response(receipt_content, open_browser=open_browser)
-    except (aiohttp.ClientError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            if not isinstance(receipt_content, dict):
+                print("Receipt failed: expected JSON object.")
+                return
+            _display_response(cast(dict[str, Any], receipt_content), open_browser=open_browser)
+    except (aiohttp.ClientError, TimeoutError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         print(f"Request failed: {exc}")
 
 

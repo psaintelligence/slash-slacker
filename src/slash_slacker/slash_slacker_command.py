@@ -190,7 +190,7 @@ class SlashSlackerCommand:
         help: str | None = None,
         summary: str | None = None,
         is_async: bool = False,
-        acknowledge_response: None | str | dict[str, Any] = None,
+        acknowledge_response: None | str | dict[str, Any] | list[Any] = None,
         visible_in_channel: bool | None = False,
         dev: bool = False,
         http_session_provider: Callable[[], aiohttp.ClientSession] | None = None,

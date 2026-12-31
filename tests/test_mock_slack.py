@@ -262,6 +262,24 @@ async def test_send_message_statuses_and_errors(capsys: pytest.CaptureFixture[st
         await mock_slack._send_message(9002, "/slash_slacker", {"text": "ping"}, open_browser=False)
     assert "Request failed:" in capsys.readouterr().out
 
+    # TimeoutError prints failure message instead of crashing
+    with patch.object(
+        mock_slack.aiohttp,
+        "ClientSession",
+        return_value=_FakeAioSession(error=TimeoutError("timed out")),
+    ):
+        await mock_slack._send_message(9002, "/slash_slacker", {"text": "ping"}, open_browser=False)
+    assert "Request failed:" in capsys.readouterr().out
+
+    # Non-dict JSON receipt fails gracefully without crashing
+    with patch.object(
+        mock_slack.aiohttp,
+        "ClientSession",
+        return_value=_FakeAioSession(_FakeAioResponse(200, b'["not", "a", "dict"]')),
+    ):
+        await mock_slack._send_message(9002, "/slash_slacker", {"text": "ping"}, open_browser=False)
+    assert "expected JSON object" in capsys.readouterr().out
+
 
 def test_main_shuts_down_server_on_keyboard_interrupt():
     fake_server = MagicMock(spec=HTTPServer)

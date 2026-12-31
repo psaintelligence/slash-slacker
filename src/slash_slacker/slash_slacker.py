@@ -138,7 +138,7 @@ class SlashSlacker:
         url_path: str = "/slash_slacker",
         description: str = "",
         contact: str | None = None,
-        acknowledge_response: None | str | dict[str, Any] = None,
+        acknowledge_response: None | str | dict[str, Any] | list[Any] = None,
         max_body_size: int = DEFAULT_MAX_BODY_SIZE,
         callback_timeout: aiohttp.ClientTimeout = DEFAULT_CALLBACK_TIMEOUT,
         *,
@@ -444,7 +444,7 @@ class SlashSlacker:
         command: str,
         help: str | None = None,
         summary: str | None = None,
-        acknowledge_response: None | str | dict[str, Any] = None,
+        acknowledge_response: None | str | dict[str, Any] | list[Any] = None,
         visible_in_channel: bool | None = False,
         aliases: Iterable[str] | None = None,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
@@ -582,6 +582,7 @@ def _read_option_value(text: str, pos: int, *, quote_aware: bool) -> tuple[str |
 
     if quote_aware and text[pos] in ('"', "'"):
         quote = text[pos]
+        quote_start = pos
         pos += 1
         buf: list[str] = []
         while pos < n:
@@ -595,12 +596,10 @@ def _read_option_value(text: str, pos: int, *, quote_aware: bool) -> tuple[str |
             buf.append(cur)
             pos += 1
         # Unclosed quote: consume first whitespace-delimited token as fallback.
-        end = pos
-        start = n - len(buf) - 1
-        tokens = _tokenize_args(text[start:end], quote_aware=False)
+        tokens = _tokenize_args(text[quote_start:pos], quote_aware=False)
         if not tokens:
-            return None, end
-        return tokens[0], start + len(tokens[0])
+            return None, pos
+        return tokens[0], quote_start + len(tokens[0])
 
     start = pos
     while pos < n and not text[pos].isspace():
@@ -652,6 +651,8 @@ def _parse_command_invocation(
             if eq_pos != -1:
                 opt_name = normalized[tok_start:eq_pos]
                 if opt_name in option_set:
+                    if eq_pos + 1 >= n or normalized[eq_pos + 1].isspace():
+                        return "", "", flags, raw_options, f"Option '--{opt_name}' requires a value."
                     opt_val, next_pos = _read_option_value(normalized, eq_pos + 1, quote_aware=quote_aware)
                     if opt_val is None:
                         return "", "", flags, raw_options, f"Option '--{opt_name}' requires a value."
@@ -728,7 +729,7 @@ def _parse_func_params(
         if annotation is SlashSlackerRequest:
             if request_arg is not None:
                 raise MultipleSlashSlackerRequestParametersException(
-                    f"Function {func.__name__} has a two SlashSlackerRequest parameters. This is not allowed."
+                    f"Function {func.__name__} has two SlashSlackerRequest parameters. This is not allowed."
                 )
             request_arg = (name, index)
             continue
@@ -739,8 +740,8 @@ def _parse_func_params(
 
         if has_encountered_unknown_length_list:
             raise ParamAfterUnknownLengthListException(
-                f"Function {func.__name__} has a ({type(default)}) param "
-                "after an UnknownListType param. This is not allowed."
+                f"Function {func.__name__} has parameter '{name}' "
+                "after an UnknownLengthListType param. This is not allowed."
             )
 
         if default is not None:
