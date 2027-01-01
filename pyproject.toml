@@ -19,7 +19,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = "GPL-3.0-or-later"
 authors = [{ name = "Henry Jones", email = "henryivesjones@gmail.com" }]
-maintainers = [{ name = "Nicholas de Jong", email = "ndejong@psaintelligence.com" }]
+maintainers = [{ name = "PSA Intelligence Pte Ltd", email = "contact@psaintelligence.com" }]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
