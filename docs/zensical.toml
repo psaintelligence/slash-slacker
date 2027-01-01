@@ -2,7 +2,7 @@
 site_name = "PSA Intelligence Slash Slacker"
 site_url = "https://psaintelligence.github.io/slash-slacker/"
 site_author = "PSA Intelligence Pte Ltd"
-site_description = "Python/FastAPI framework for building Slack slash-command bots"
+site_description = "Python/FastAPI framework for building Slack slash-command bots with typed arguments, async responses, and Block Kit helpers."
 repo_url = "https://github.com/psaintelligence/slash-slacker"
 repo_name = "psaintelligence/slash-slacker"
 copyright = "Copyright &copy; 2026 PSA Intelligence Pte Ltd"
