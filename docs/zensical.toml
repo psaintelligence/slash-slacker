@@ -100,3 +100,15 @@ alternate_style = true
 
 [project.markdown_extensions."pymdownx.tasklist"]
 custom_checkbox = true
+
+[project.plugins.llmstxt]
+full_output = "llms-full.txt"
+markdown_description = "Python/FastAPI framework for building Slack slash-command bots with signature verification and mock testing, maintained by PSA Intelligence Pte Ltd."
+
+[project.plugins.llmstxt.sections]
+"Overview" = ["index.md"]
+"Guides" = [
+    "tutorial.md",
+    "deployment.md",
+]
+"License" = ["license.md"]
